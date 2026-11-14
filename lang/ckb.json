@@ -2156,6 +2156,7 @@
     "This kit has not been out yet": "ئەم کیتە هێشتا دەرنەچووە",
     "This kit type has no template yet.": "ئەم جۆرە کیتە هێشتا قاڵبی نییە.",
     "This label has no serial number. Scan the serial label of the unit.": "ئەم لەیبڵە ژمارەی زنجیرەی نییە. لەیبڵی زنجیرەی یەکەکە سکان بکە.",
+    "REF :ref matches more than one product. Search the product below.": "REF :ref لەگەڵ زیاتر لە یەک بەرهەم یەک دەگرێتەوە. لە خوارەوە بەدوای بەرهەمەکەدا بگەڕێ.",
     "This line is already settled.": "ئەم دێڕە پێشتر یەکلاکراوەتەوە.",
     "This line is not on purchase :number.": "ئەم دێڕە لە کڕینی :number دا نییە.",
     "This lot has no quantity left to correct.": "ئەم لۆتە هیچ بڕێکی نەماوە بۆ ڕاستکردنەوە.",

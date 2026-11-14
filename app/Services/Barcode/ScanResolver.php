@@ -77,6 +77,17 @@ class ScanResolver
             $product = $this->productBySku($parsed->sku);
         }
 
+        // GS1 AI 240: the manufacturer's REF (Lima prints "652215030" for 6522.15.030).
+        if ($product === null && $parsed->ref !== null) {
+            $matches = $this->productsByRef($parsed->ref);
+
+            if ($matches->count() === 1) {
+                $product = $matches->first();
+            } elseif ($matches->count() > 1) {
+                $warnings[] = __('REF :ref matches more than one product. Search the product below.', ['ref' => $parsed->ref]);
+            }
+        }
+
         if ($parsed->serial !== null) {
             $unit = $this->unitBySerial($parsed->serial);
 
@@ -175,6 +186,36 @@ class ScanResolver
     {
         return Product::query()->where('sku', $sku)->first()
             ?? Product::query()->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])->first();
+    }
+
+    /**
+     * A manufacturer's REF as printed in a barcode, matched to the SKU ignoring dots, dashes,
+     * slashes, spaces and case: "652215030" → 6522.15.030. Returns every match so the caller
+     * can refuse to guess between two.
+     *
+     * @return Collection<int, Product>
+     */
+    private function productsByRef(string $ref): Collection
+    {
+        if (($exact = $this->productBySku($ref)) !== null) {
+            return collect([$exact]);
+        }
+
+        $key = self::refKey($ref);
+
+        if ($key === '') {
+            return collect();
+        }
+
+        return Product::query()
+            ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(REPLACE(sku, '.', ''), '-', ''), '/', ''), ' ', '')) = ?", [$key])
+            ->limit(2)
+            ->get();
+    }
+
+    private static function refKey(string $code): string
+    {
+        return mb_strtolower((string) preg_replace('/[.\-\/\s]+/u', '', $code));
     }
 
     private function productByGtin(string $gtin): ?Product

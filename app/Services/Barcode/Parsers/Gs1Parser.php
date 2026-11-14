@@ -15,8 +15,8 @@ use Illuminate\Support\Carbon;
  *   010871234567890617260131 10ABC123⟨GS⟩21SN0001       (prefix stripped by the scanner)
  *   (01)08712345678906(17)260131(10)ABC123(21)SN0001     (human-readable, typed or OCR)
  *
- * Reads AIs 01 GTIN, 10 lot, 11 production date, 17 expiry, 21 serial; any other AI is kept
- * in extras. Dates are YYMMDD with the GS1 century rule; day 00 = last day of the month.
+ * Reads AIs 01 GTIN, 10 lot, 11 production date, 17 expiry, 21 serial, 240 manufacturer REF;
+ * any other AI is kept in extras. Dates are YYMMDD with the GS1 century rule; day 00 = last day of the month.
  */
 class Gs1Parser implements ScanParser
 {
@@ -177,12 +177,13 @@ class Gs1Parser implements ScanParser
             $warnings[] = __('The expiry date on the label is not a real date.');
         }
 
-        $extras = array_diff_key($elements, array_flip([AI::GTIN, AI::LOT, AI::PRODUCTION_DATE, AI::EXPIRY_DATE, AI::SERIAL]));
+        $extras = array_diff_key($elements, array_flip([AI::GTIN, AI::LOT, AI::PRODUCTION_DATE, AI::EXPIRY_DATE, AI::SERIAL, AI::ADDITIONAL_PRODUCT_ID]));
 
         $lot = $elements[AI::LOT] ?? null;
         $serial = $elements[AI::SERIAL] ?? null;
+        $ref = trim($elements[AI::ADDITIONAL_PRODUCT_ID] ?? '');
 
-        if ($gtin === null && $lot === null && $serial === null && $expiry === null) {
+        if ($gtin === null && $lot === null && $serial === null && $expiry === null && $ref === '') {
             return null;
         }
 
@@ -194,6 +195,7 @@ class Gs1Parser implements ScanParser
             lot: filled($lot) ? $lot : null,
             expiryDate: $expiry,
             productionDate: $production,
+            ref: $ref !== '' ? $ref : null,
             extras: $extras,
             warnings: $warnings,
         );

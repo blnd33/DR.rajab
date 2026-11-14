@@ -48,6 +48,9 @@ final class ApplicationIdentifiers
 
     public const SERIAL = '21';
 
+    /** Additional product identification: the manufacturer's catalogue number (REF), e.g. Lima "652215030". */
+    public const ADDITIONAL_PRODUCT_ID = '240';
+
     public static function aiLength(string $data): ?int
     {
         return self::AI_LENGTH_BY_PREFIX[substr($data, 0, 2)] ?? null;

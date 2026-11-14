@@ -30,10 +30,10 @@
             "expect": { "gtin": "09501101530003", "production_date": "2025-06-01", "expiry_date": "2027-06-01", "lot": "LX", "serial": null }
         },
         {
-            "name": "Other AIs are kept as extras",
+            "name": "AI 240 is read as the REF, other AIs are kept as extras",
             "raw": "0109501101530003240REF-77",
-            "raw_suffix": "\u001d21S1",
-            "expect": { "gtin": "09501101530003", "serial": "S1", "extras": { "240": "REF-77" } }
+            "raw_suffix": "\u001d21S1\u001d91X9",
+            "expect": { "gtin": "09501101530003", "serial": "S1", "ref": "REF-77", "extras": { "91": "X9" } }
         },
         {
             "name": "Wrong GTIN check digit is a warning, not a failure",
@@ -45,6 +45,23 @@
             "raw": "010950110153000317271301",
             "raw_suffix": "10L",
             "expect": { "gtin": "09501101530003", "expiry_date": null, "lot": "L", "warnings": 1 }
+        },
+        {
+            "name": "Real Lima / Enovis box (Physica tibial plate #3): UDI DataMatrix",
+            "raw": "]d2010803339008836717310831102619215",
+            "raw_suffix": "\u001d912600168",
+            "expect": { "gtin": "08033390088367", "expiry_date": "2031-08-31", "lot": "2619215", "ref": null, "extras": { "91": "2600168" } }
+        },
+        {
+            "name": "Real Lima / Enovis box: second GS1-128 carries the REF in AI 240, no GTIN",
+            "raw": "]C12001240652215030",
+            "raw_suffix": "\u001d102619215\u001d912600168\u001d925133",
+            "expect": { "gtin": null, "ref": "652215030", "lot": "2619215", "extras": { "20": "01", "91": "2600168", "92": "5133" } }
+        },
+        {
+            "name": "AI 240 alone, typed in brackets",
+            "raw": "(240)652215030",
+            "expect": { "ref": "652215030", "lot": null }
         }
     ],
     "not_gs1": ["10-200", "SKU-123", "KN-TIB-5", "SN-000123", "4006381333931", ""]

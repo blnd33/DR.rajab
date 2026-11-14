@@ -56,6 +56,33 @@ it('matches EAN-13 / GTIN-14 forms, SKUs, extra barcodes and lot numbers', funct
         ->and($this->resolver->resolve('RC-77')->kind)->toBe(ScanResultKind::LotSearch);
 });
 
+it('finds a box by the manufacturer REF in GS1 AI 240 when its GTIN is not linked yet', function () {
+    $plate = Product::factory()->lot()->create(['sku' => '6522.15.030']);
+    $plate10 = Product::factory()->lot()->create(['sku' => '6522.15.0A0']);
+
+    // The second barcode on a Lima box: (20)01 (240)652215030 (10)2619215 (91)… (92)…
+    $result = $this->resolver->resolve("]C12001240652215030\x1D102619215\x1D912600168\x1D925133");
+
+    expect($result->kind)->toBe(ScanResultKind::Lot)
+        ->and($result->product?->id)->toBe($plate->id)
+        ->and($result->prefill()['lot'])->toBe('2619215')
+        ->and($this->resolver->resolve('(240)6522150a0')->product?->id)->toBe($plate10->id)
+        // GTIN unknown, REF known (both in one label): the REF still finds it.
+        ->and($this->resolver->resolve('(01)08033390088367(240)652215030(10)L1')->product?->id)->toBe($plate->id)
+        // A linked GTIN wins over the REF.
+        ->and($this->resolver->resolve('(01)09501101530003(240)652215030')->product?->id)->toBe($this->implant->id);
+});
+
+it('does not guess when a REF matches two products', function () {
+    Product::factory()->lot()->create(['sku' => '6522.15.030']);
+    Product::factory()->lot()->create(['sku' => '6522-15-030']);
+
+    $result = $this->resolver->resolve('(240)652215030', record: false);
+
+    expect($result->product)->toBeNull()
+        ->and($result->warnings)->toHaveCount(1);
+});
+
 it('saves unknown codes with their bytes for new formats', function () {
     $result = $this->resolver->resolve("ABC\x1DXYZ-UNKNOWN", user: $this->admin, branchId: $this->dhk->id);
 

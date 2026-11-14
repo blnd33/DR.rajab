@@ -16,7 +16,7 @@ it('reads GS1 element strings', function (array $vector) {
 
     $expect = $vector['expect'];
 
-    foreach (['gtin' => 'gtin', 'lot' => 'lot', 'serial' => 'serial', 'expiry_date' => 'expiryDate', 'production_date' => 'productionDate'] as $key => $property) {
+    foreach (['gtin' => 'gtin', 'lot' => 'lot', 'serial' => 'serial', 'expiry_date' => 'expiryDate', 'production_date' => 'productionDate', 'ref' => 'ref'] as $key => $property) {
         if (array_key_exists($key, $expect)) {
             expect($parsed->{$property})->toBe($expect[$key], "{$vector['name']}: {$key}");
         }
