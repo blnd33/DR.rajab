@@ -11,6 +11,10 @@ set -euo pipefail
 
 ZIP="${1:?Give the package: bash deploy/hostinger/update.sh ~/orthotrack-<commit>.zip}"
 
+# Check the package before anything is removed: a wrong path must not leave the site without code.
+[[ -f "$ZIP" ]] || { echo "✖ $ZIP not found — upload it first (nothing was changed)."; exit 1; }
+unzip -tq "$ZIP" >/dev/null || { echo "✖ $ZIP is damaged or incomplete — upload it again (nothing was changed)."; exit 1; }
+
 if [[ -z "${PHP:-}" ]]; then
     if [[ -x /opt/alt/php84/usr/bin/php ]]; then
         PHP=/opt/alt/php84/usr/bin/php
