@@ -2,6 +2,12 @@
 
 All notable changes per build phase.
 
+## [Client updates — import the supplier workbooks from the command line] — 2026-12-04
+
+### Added
+- **`php artisan orthotrack:import-catalog <workbook.xlsx> [more…]`**: imports supplier workbooks (Lima / Enovis, Mikron) into the Items list at once — the same checks and writing as Stock → Excel imports → Supplier catalog. Lima goes under **Hip, Knee and Shoulder** (Arthroplasty) with their sections, Mikron under **Trauma**; instruments and instrument sets too. Shows per workbook the new, updated, unchanged and not-imported rows; again = only what is new or changed. In the company of the command (`ORTHOTRACK_COMPANY=al_fadhaa` for Al-Fadhaa' Bureau). (`SupplierCatalogImporter`, also used by the sample data.)
+- **Tests**: import under its category, again without doubles, a missing workbook.
+
 ## [Client updates — Pricelist by category] — 2026-11-27
 
 ### Changed

@@ -3,20 +3,15 @@
 namespace App\Services\Catalog;
 
 use App\Enums\Governorate;
-use App\Enums\ImportStatus;
-use App\Enums\ImportType;
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\StockUnit;
 use App\Models\User;
 use App\Services\Branches\BranchService;
-use App\Services\Imports\ImportPipeline;
 use App\Services\Money\FxService;
 use App\Services\Stock\Data\ReceiveLine;
 use App\Services\Stock\StockMovementService;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -43,10 +38,10 @@ class SampleDataService
 
     public function __construct(
         private readonly BranchService $branches,
-        private readonly ImportPipeline $imports,
         private readonly StockMovementService $stock,
         private readonly FxService $fx,
         private readonly TestPricingService $pricing,
+        private readonly SupplierCatalogImporter $catalog,
     ) {}
 
     public static function allowed(): bool
@@ -127,30 +122,7 @@ class SampleDataService
      */
     private function import(string $workbook, User $by): int
     {
-        $path = 'imports/sample/'.Str::uuid().'.'.(pathinfo($workbook, PATHINFO_EXTENSION) ?: 'xlsx');
-        Storage::disk(ImportPipeline::DISK)->put($path, (string) file_get_contents($workbook));
-
-        // The check and the write are queued jobs; here they run at once.
-        $queue = config('queue.default');
-        config(['queue.default' => 'sync']);
-
-        try {
-            $import = $this->imports->startStored(ImportType::SupplierCatalog, $path, basename($workbook), $by)->fresh();
-
-            if ($import->status === ImportStatus::Failed) {
-                throw new RuntimeException('The workbook could not be imported: '.$import->failure_message);
-            }
-
-            if ($import->applicableCount() === 0) {
-                return 0;
-            }
-
-            $this->imports->confirm($import, $by);
-
-            return (int) $import->fresh()->applicableCount();
-        } finally {
-            config(['queue.default' => $queue]);
-        }
+        return $this->catalog->import($workbook, $by)->applicableCount();
     }
 
     /**

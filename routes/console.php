@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Assets\OverdueKitNotifier;
 use App\Services\Catalog\ClearItemsService;
 use App\Services\Catalog\SampleDataService;
+use App\Services\Catalog\SupplierCatalogImporter;
 use App\Services\Catalog\TestPricingService;
 use App\Services\Companies\CompanySetupService;
 use App\Services\Expenses\RecurringExpenseService;
@@ -441,3 +442,51 @@ Artisan::command('orthotrack:migrate-all', function () {
 
     return $failed ? 1 : 0;
 })->purpose('Run the database migrations for every company');
+
+/*
+| Import supplier workbooks (Lima / Enovis, Mikron) into the Items list — the same import as
+| Stock → Excel imports → Supplier catalog, run at once. Lima files its items under Hip, Knee and
+| Shoulder (Arthroplasty), Mikron under Trauma. Importing again only adds new items and updates
+| changed ones. Works in the company of the command (ORTHOTRACK_COMPANY=al_fadhaa for the other).
+|   php artisan orthotrack:import-catalog /tmp/lima.xlsx /tmp/mikron.xlsx
+*/
+Artisan::command('orthotrack:import-catalog {files* : The supplier workbooks (.xlsx)} {--user= : Username recorded as who imported (default: the first super admin)}', function (SupplierCatalogImporter $importer) {
+    $username = $this->option('user');
+    $user = $username
+        ? User::query()->where('username', $username)->first()
+        : User::query()->where('is_active', true)->whereHas('roles', fn ($q) => $q->where('name', Role::SuperAdmin->value))->orderBy('id')->first();
+
+    if ($user === null) {
+        $this->error('No such user (use --user=<username> of a super admin).');
+
+        return 1;
+    }
+
+    $this->info('Company: '.CompanyContext::current()->getLabel());
+    $failed = false;
+
+    foreach ((array) $this->argument('files') as $file) {
+        $this->line('');
+        $this->line('<options=bold>'.basename((string) $file).'</>');
+
+        try {
+            $import = $importer->import((string) $file, $user);
+        } catch (RuntimeException $e) {
+            $this->error($e->getMessage());
+            $failed = true;
+
+            continue;
+        }
+
+        $this->table(['Rows', 'New', 'Updated', 'Unchanged', 'Not imported (problems)'], [[
+            number_format($import->total_rows), number_format($import->new_count), number_format($import->updated_count),
+            number_format($import->unchanged_count), number_format($import->error_count),
+        ]]);
+
+        if ($import->error_count > 0) {
+            $this->warn('Some rows were not imported: see Stock > Excel Imports, this import, for each row and its problem.');
+        }
+    }
+
+    return $failed ? 1 : 0;
+})->purpose('Import supplier workbooks (Lima, Mikron) into the Items list');
