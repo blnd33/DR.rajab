@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Branches\Schemas;
 
+use App\Enums\Governorate;
 use App\Filament\Admin\Forms\TranslatableInput;
 use App\Models\Currency;
 use App\Models\User;
@@ -21,7 +22,7 @@ class BranchForm
         return $schema
             ->columns(1)
             ->components([
-                Section::make(__('Branch'))
+                Section::make(__('Station'))
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         TextInput::make('code')
@@ -45,6 +46,13 @@ class BranchForm
                         TranslatableInput::make('name', __('Name'))->columnSpanFull(),
                         TranslatableInput::make('city', __('City'), required: false)->columnSpanFull(),
 
+                        Select::make('governorate')
+                            ->label(__('Governorate'))
+                            ->options(Governorate::options())
+                            ->searchable()
+                            ->native(false)
+                            ->helperText(__('Used on the Home page: Kurdistan (Duhok, Erbil, Sulaymaniyah, Halabja) or the rest of Iraq.')),
+
                         TextInput::make('phone')
                             ->label(__('Phone'))
                             ->tel()
@@ -64,9 +72,9 @@ class BranchForm
 
                         Toggle::make('is_head_office')
                             ->label(__('Head office'))
-                            ->helperText(__('Only one branch can be the head office.'))
+                            ->helperText(__('Only one station can be the head office.'))
                             ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('is_head_office', true))
-                            ->validationMessages(['unique' => __('Another branch is already the head office.')]),
+                            ->validationMessages(['unique' => __('Another station is already the head office.')]),
                     ]),
             ]);
     }

@@ -4,6 +4,11 @@ use App\Enums\Role;
 use App\Models\IdempotencyKey;
 use App\Models\User;
 use App\Services\Assets\OverdueKitNotifier;
+use App\Services\Catalog\ClearItemsService;
+use App\Services\Catalog\SampleDataService;
+use App\Services\Catalog\SupplierCatalogImporter;
+use App\Services\Catalog\TestPricingService;
+use App\Services\Companies\CompanySetupService;
 use App\Services\Expenses\RecurringExpenseService;
 use App\Services\Expiry\ExpiryTransitionNotifier;
 use App\Services\Health\Heartbeat;
@@ -14,8 +19,10 @@ use App\Services\Reports\StockValueSnapshotter;
 use App\Services\Settings\SettingsRepository;
 use App\Services\Stock\LowStockDetector;
 use App\Services\Users\UserService;
+use App\Support\CompanyContext;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -230,3 +237,256 @@ Artisan::command('orthotrack:reset-test-site {--force : Do not ask to type the s
 
     return 0;
 })->purpose('Empty the client\'s test site (refused on any other site)');
+
+/*
+| Test prices (test site): every product that has stock, in SKU order, costs 1, 2, 3… USD; its
+| selling price is the cost + 20 %; the pieces in stock get the same cost (a stock correction
+| with a reason, on the ledger). Shows a preview and asks first.
+|   php artisan prices:test-fill --dry-run
+|   php artisan prices:test-fill
+*/
+Artisan::command('prices:test-fill {--user= : Username who makes the change (default: the first super admin)} {--start=1 : Cost of the first product (USD)} {--step=1 : Added for each next product (USD)} {--markup=20 : Selling price = cost + this %} {--dry-run : Only show what would change} {--force : Do not ask}', function (TestPricingService $pricing) {
+    $start = (int) $this->option('start');
+    $step = (int) $this->option('step');
+    $markup = (string) $this->option('markup');
+    $plan = $pricing->plan($start, $step, $markup);
+
+    if ($plan->isEmpty()) {
+        $this->warn('No product has stock: nothing to price.');
+
+        return 0;
+    }
+
+    $this->table(['#', 'SKU', 'Product', 'Cost USD', 'Selling USD'], $plan->take(15)->values()->map(fn (array $r, int $i) => [
+        $i + 1, $r['product']->sku, mb_substr((string) $r['product']->name, 0, 40), number_format((float) $r['cost'], 2), number_format((float) $r['selling'], 2),
+    ])->all());
+
+    $last = $plan->last();
+    $this->line(sprintf('%d products with stock; the last (%s) costs %s USD and sells for %s USD.', $plan->count(), $last['product']->sku, number_format((float) $last['cost'], 2), number_format((float) $last['selling'], 2)));
+
+    if ($this->option('dry-run')) {
+        $this->info('Dry run: nothing was changed.');
+
+        return 0;
+    }
+
+    $username = $this->option('user');
+    $user = $username
+        ? User::query()->where('username', $username)->first()
+        : User::query()->where('is_active', true)->whereHas('roles', fn ($q) => $q->where('name', Role::SuperAdmin->value))->orderBy('id')->first();
+
+    if ($user === null) {
+        $this->error('No such user (use --user=<username> of a super admin).');
+
+        return 1;
+    }
+
+    if (! $this->option('force') && ! $this->confirm("Change these prices and the cost of the pieces in stock, as {$user->username}?")) {
+        $this->line('Nothing was changed.');
+
+        return 0;
+    }
+
+    $bar = $this->output->createProgressBar($plan->count());
+    $summary = $pricing->apply($user, $start, $step, $markup, fn () => $bar->advance());
+    $bar->finish();
+    $this->newLine(2);
+
+    $this->info(sprintf('Done: %d products priced, %d serial pieces and %d lots re-costed.', $summary['products'], $summary['units'], $summary['lots']));
+
+    if ($summary['skipped'] > 0) {
+        $this->warn(sprintf('%d pieces kept their cost (landed costs in another currency).', $summary['skipped']));
+    }
+
+    return 0;
+})->purpose('Test prices: cost 1, 2, 3… USD by SKU for products in stock, selling price = cost + 20 %');
+
+/*
+| Sample data for the test site, from the supplier's workbook (Mikron / Lima):
+| stations in five governorates, the workbook's products, stock, and test prices (1, 2, 3… USD, +20 %).
+|   php artisan orthotrack:sample-data /path/to/IT_MIKRON_Trauma_items.xlsx
+*/
+Artisan::command('orthotrack:sample-data {file : The supplier workbook (.xlsx)} {--products=60 : How many products to put in stock} {--user= : Username who makes the changes (default: the first super admin)} {--force : Do not ask}', function (SampleDataService $sample) {
+    if (! SampleDataService::allowed()) {
+        $this->error('Sample data is only for a test site (set ORTHOTRACK_TEST_SITE=true).');
+
+        return 1;
+    }
+
+    $username = $this->option('user');
+    $user = $username
+        ? User::query()->where('username', $username)->first()
+        : User::query()->where('is_active', true)->whereHas('roles', fn ($q) => $q->where('name', Role::SuperAdmin->value))->orderBy('id')->first();
+
+    if ($user === null) {
+        $this->error('No such user (use --user=<username> of a super admin).');
+
+        return 1;
+    }
+
+    if (! $this->option('force') && ! $this->confirm("Add sample stations, the workbook's products, stock and test prices, as {$user->username}?")) {
+        $this->line('Nothing was changed.');
+
+        return 0;
+    }
+
+    try {
+        $sample->run((string) $this->argument('file'), $user, max(1, (int) $this->option('products')), fn (string $line) => $this->line($line));
+    } catch (RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $this->info('Sample data is ready.');
+
+    return 0;
+})->purpose('Test site: stations, products from the supplier workbook, stock and test prices');
+
+/*
+| Empty the Items list on the test site (App\Services\Catalog\ClearItemsService): the items, all
+| their stock and every document made of item lines. Stations, users, customers, suppliers,
+| patients, kits, cash boxes and money movements stay. Shows what goes and asks first.
+|   php artisan orthotrack:clear-items --dry-run
+|   php artisan orthotrack:clear-items
+*/
+Artisan::command('orthotrack:clear-items {--user= : Username recorded as who did it (default: the first super admin)} {--dry-run : Only show what would be removed} {--force : Do not ask to type the site name}', function (ClearItemsService $clear) {
+    if (! ClearItemsService::allowed()) {
+        $this->error('Refused: this is not a test site. Only a site with ORTHOTRACK_TEST_SITE=true in .env can have its items cleared.');
+
+        return 1;
+    }
+
+    $preview = $clear->preview();
+
+    if ($preview === []) {
+        $this->info('The Items list is already empty. Nothing to remove.');
+
+        return 0;
+    }
+
+    $this->table(['Table', 'Rows to remove'], collect($preview)->map(fn (int $n, string $table) => [$table, number_format($n)])->values()->all());
+
+    if ($this->option('dry-run')) {
+        $this->line('Dry run: nothing was removed.');
+
+        return 0;
+    }
+
+    $username = $this->option('user');
+    $user = $username
+        ? User::query()->where('username', $username)->first()
+        : User::query()->where('is_active', true)->whereHas('roles', fn ($q) => $q->where('name', Role::SuperAdmin->value))->orderBy('id')->first();
+
+    if ($user === null) {
+        $this->error('No such user (use --user=<username> of a super admin).');
+
+        return 1;
+    }
+
+    $site = (string) (parse_url((string) config('app.url'), PHP_URL_HOST) ?: config('app.url'));
+
+    if (! $this->option('force') && $this->ask("This removes every item, all stock and the documents above from {$site} (stations, users, customers, suppliers and money stay). Type {$site} to confirm") !== $site) {
+        $this->warn('Nothing was removed.');
+
+        return 1;
+    }
+
+    $removed = $clear->run($user);
+
+    $this->call('cache:clear');
+    $this->info(sprintf('Items list cleared on %s: %s rows removed from %d tables.', $site, number_format(array_sum($removed)), count($removed)));
+
+    return 0;
+})->purpose('Test site: remove every item, its stock and the documents made of item lines');
+
+/*
+| Companies (same system, separate data — App\Support\CompanyContext). Commands work in the main
+| company unless ORTHOTRACK_COMPANY names another:
+|   ORTHOTRACK_COMPANY=al_fadhaa php artisan orthotrack:setup-company
+|   php artisan orthotrack:migrate-all
+*/
+Artisan::command('orthotrack:setup-company', function (CompanySetupService $setup) {
+    $company = CompanyContext::current();
+    $asked = (string) getenv(CompanyContext::ENV);
+
+    // Asked for another company that has no database: never fall back to KurdishMedicus silently.
+    if ($asked !== '' && $asked !== $company->value) {
+        $this->error("ORTHOTRACK_COMPANY={$asked} is set, but that company has no database: add ORTHOTRACK_AL_FADHAA_DATABASE to .env (on its own line), then php artisan optimize.");
+
+        return 1;
+    }
+    $this->info('Company: '.$company->getLabel().' (database '.config('database.connections.'.config('database.default').'.database').')');
+
+    $setup->setup(fn (string $line) => $this->line($line));
+
+    $this->info($company->isMain()
+        ? 'Ready.'
+        : 'Ready. It has no login of its own: open it from KurdishMedicus with the button next to the company name.');
+
+    return 0;
+})->purpose('Prepare the current company\'s database: tables, base data, its name and stations');
+
+Artisan::command('orthotrack:migrate-all', function () {
+    $failed = false;
+
+    foreach (CompanyContext::available() as $company) {
+        $this->info($company->getLabel().':');
+        $result = Process::env([CompanyContext::ENV => $company->value])
+            ->timeout(600)
+            ->run([PHP_BINARY, base_path('artisan'), 'migrate', '--force']);
+
+        $this->line(trim($result->output().$result->errorOutput()));
+        $failed = $failed || $result->failed();
+    }
+
+    return $failed ? 1 : 0;
+})->purpose('Run the database migrations for every company');
+
+/*
+| Import supplier workbooks (Lima / Enovis, Mikron) into the Items list — the same import as
+| Stock → Excel imports → Supplier catalog, run at once. Lima files its items under Hip, Knee and
+| Shoulder (Arthroplasty), Mikron under Trauma. Importing again only adds new items and updates
+| changed ones. Works in the company of the command (ORTHOTRACK_COMPANY=al_fadhaa for the other).
+|   php artisan orthotrack:import-catalog /tmp/lima.xlsx /tmp/mikron.xlsx
+*/
+Artisan::command('orthotrack:import-catalog {files* : The supplier workbooks (.xlsx)} {--user= : Username recorded as who imported (default: the first super admin)}', function (SupplierCatalogImporter $importer) {
+    $username = $this->option('user');
+    $user = $username
+        ? User::query()->where('username', $username)->first()
+        : User::query()->where('is_active', true)->whereHas('roles', fn ($q) => $q->where('name', Role::SuperAdmin->value))->orderBy('id')->first();
+
+    if ($user === null) {
+        $this->error('No such user (use --user=<username> of a super admin).');
+
+        return 1;
+    }
+
+    $this->info('Company: '.CompanyContext::current()->getLabel());
+    $failed = false;
+
+    foreach ((array) $this->argument('files') as $file) {
+        $this->line('');
+        $this->line('<options=bold>'.basename((string) $file).'</>');
+
+        try {
+            $import = $importer->import((string) $file, $user);
+        } catch (RuntimeException $e) {
+            $this->error($e->getMessage());
+            $failed = true;
+
+            continue;
+        }
+
+        $this->table(['Rows', 'New', 'Updated', 'Unchanged', 'Not imported (problems)'], [[
+            number_format($import->total_rows), number_format($import->new_count), number_format($import->updated_count),
+            number_format($import->unchanged_count), number_format($import->error_count),
+        ]]);
+
+        if ($import->error_count > 0) {
+            $this->warn('Some rows were not imported: see Stock > Excel Imports, this import, for each row and its problem.');
+        }
+    }
+
+    return $failed ? 1 : 0;
+})->purpose('Import supplier workbooks (Lima, Mikron) into the Items list');

@@ -36,6 +36,28 @@ enum MovementType: string implements HasColor, HasIcon, HasLabel
     case StatusOverride = 'status_override';
     case CostAdjustment = 'cost_adjustment';
 
+    /**
+     * Stock coming into the company from outside (Stock → Input).
+     *
+     * @return list<self>
+     */
+    public static function inputs(): array
+    {
+        return [self::OpeningBalance, self::Import, self::PurchaseReceipt, self::CustomerReturn, self::SaleReturn, self::SurgeryReversal];
+    }
+
+    /**
+     * Stock leaving the company (Stock → Output). Transfers and instrument-set moves stay inside
+     * the company and are neither; a count correction is input when it adds pieces, output when
+     * it removes them.
+     *
+     * @return list<self>
+     */
+    public static function outputs(): array
+    {
+        return [self::Sale, self::SurgeryUse, self::WriteOff, self::SupplierReturn];
+    }
+
     public function getLabel(): string
     {
         return match ($this) {
@@ -45,10 +67,10 @@ enum MovementType: string implements HasColor, HasIcon, HasLabel
             self::TransferSend => __('Transfer sent'),
             self::TransferReceive => __('Transfer received'),
             self::TransferCancel => __('Transfer cancelled'),
-            self::KitLoad => __('Put in kit'),
-            self::KitUnload => __('Taken out of kit'),
-            self::KitCheckout => __('Kit sent to hospital'),
-            self::KitReturn => __('Kit returned'),
+            self::KitLoad => __('Put in instrument set'),
+            self::KitUnload => __('Taken out of instrument set'),
+            self::KitCheckout => __('Instrument set sent to hospital'),
+            self::KitReturn => __('Instrument set returned'),
             self::SurgeryUse => __('Used in surgery'),
             self::SurgeryReversal => __('Surgery use reversed'),
             self::Sale => __('Sold'),

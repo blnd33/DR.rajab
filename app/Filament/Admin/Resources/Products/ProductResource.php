@@ -23,14 +23,22 @@ class ProductResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 80;
 
     protected static ?string $recordTitleAttribute = 'sku';
 
     public static function getNavigationGroup(): ?string
     {
-        return __('Catalog');
+        return __('Stock');
     }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('All items');
+    }
+
+    // Stock → Items list is the browser (ItemsBrowserPage); the full table is its "All items" window.
+    protected static bool $shouldRegisterNavigation = false;
 
     public static function getModelLabel(): string
     {

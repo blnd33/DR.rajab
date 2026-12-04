@@ -16,6 +16,8 @@ enum AttachmentKind: string implements HasLabel
     case CreditNote = 'credit_note';
     case TransferSent = 'transfer_sent';
     case TransferReceived = 'transfer_received';
+    case Cv = 'cv';
+    case Document = 'document';
     case Other = 'other';
 
     public function getLabel(): string
@@ -28,6 +30,8 @@ enum AttachmentKind: string implements HasLabel
             self::CreditNote => __('Credit note'),
             self::TransferSent => __('Photo when sent'),
             self::TransferReceived => __('Photo when received'),
+            self::Cv => __('CV'),
+            self::Document => __('Document'),
             self::Other => __('Other'),
         };
     }

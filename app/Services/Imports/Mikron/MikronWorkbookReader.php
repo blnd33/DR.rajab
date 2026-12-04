@@ -3,6 +3,7 @@
 namespace App\Services\Imports\Mikron;
 
 use App\Enums\UsageLevel;
+use App\Services\Catalog\CatalogStructure;
 use App\Services\Imports\ImportFileInvalid;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -179,12 +180,15 @@ class MikronWorkbookReader
                 continue;
             }
 
+            // The doctor's groups: "SCREWS for SMALL FRAGMENT Plates" → Plates → Screws for Plates.
+            [$area, $group] = CatalogStructure::placeTrauma($section, $text);
+
             $this->implants[$code] = [
                 'kind' => 'implant',
                 'code' => $code,
                 'name' => $text,
-                'area' => self::AREA,
-                'section' => $section,
+                'area' => $area,
+                'section' => $group,
                 'usage' => null,
                 'size' => $this->size($text),
                 'brand' => self::BRAND,
@@ -285,7 +289,9 @@ class MikronWorkbookReader
             'kind' => 'set',
             'code' => $code,
             'name' => $name,
-            'area' => self::AREA,
+            // Plates, Nails or Cannulated Screws (Items list → Trauma → Mikron → Instrument Sets).
+            'area' => CatalogStructure::traumaSetGroup($name),
+            'brand' => self::BRAND,
             'family' => null,
             'usage' => null,
             'usage_from_details' => false,

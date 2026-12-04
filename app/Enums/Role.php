@@ -15,19 +15,25 @@ enum Role: string implements HasColor, HasLabel
     use EnumHelpers;
 
     case SuperAdmin = 'super_admin';
+    // The company's manager: every permission; give the account "All branches" to see everything.
+    case Manager = 'manager';
     case Doctor = 'doctor';
     case Cashier = 'cashier';
     case Accountant = 'accountant';
     case BranchStaff = 'branch_staff';
+    // A name to pick on surgeries; never signs in and holds no permissions.
+    case Technician = 'technician';
 
     public function getLabel(): string
     {
         return match ($this) {
             self::SuperAdmin => __('Super Admin'),
+            self::Manager => __('Manager'),
             self::Doctor => __('Doctor'),
             self::Cashier => __('Cashier'),
             self::Accountant => __('Accountant'),
-            self::BranchStaff => __('Branch Staff'),
+            self::BranchStaff => __('Station Staff'),
+            self::Technician => __('Technician'),
         };
     }
 
@@ -35,10 +41,12 @@ enum Role: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::SuperAdmin => 'danger',
+            self::Manager => 'primary',
             self::Doctor => 'info',
             self::Cashier => 'warning',
             self::Accountant => 'success',
             self::BranchStaff => 'gray',
+            self::Technician => 'gray',
         };
     }
 
@@ -48,8 +56,8 @@ enum Role: string implements HasColor, HasLabel
     public function defaultPanel(): Panel
     {
         return match ($this) {
-            self::SuperAdmin, self::Accountant => Panel::Admin,
-            self::Doctor, self::Cashier, self::BranchStaff => Panel::Ops,
+            self::SuperAdmin, self::Manager, self::Accountant => Panel::Admin,
+            self::Doctor, self::Cashier, self::BranchStaff, self::Technician => Panel::Ops,
         };
     }
 

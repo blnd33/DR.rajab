@@ -148,7 +148,7 @@ it('reads usage from each sheet\'s own colour key, the set contents and the prob
     $sets = collect($catalog['sets'])->keyBy('code');
 
     expect($implants['4250.20.080'])->toMatchArray([
-        'usage' => 'most_used', 'area' => 'HIP', 'section' => 'Femoral Stems', 'size' => '#8', 'brand' => 'Lima (Enovis)',
+        'usage' => 'most_used', 'area' => 'HIP', 'section' => 'Femoral Stems', 'size' => '#8', 'brand' => 'LimaCorporate',
         'name' => 'H-MAX S STANDARD FEMORAL STEM #8 TAPER 12/14 Ti6Al4V + HA',
     ])
         ->and($implants['4260.07.090']['usage'])->toBe('less_used')
@@ -193,7 +193,7 @@ it('imports the workbook: products with usage, discontinued items kept usable, s
         ->and($stem->tracking_type)->toBe(TrackingType::Lot)
         ->and($stem->is_implant)->toBeTrue()
         ->and($stem->size)->toBe('#8')
-        ->and($stem->brand->name)->toBe('Lima (Enovis)')
+        ->and($stem->brand->name)->toBe('LimaCorporate')
         ->and($stem->category->getTranslation('name', 'en'))->toBe('Femoral Stems')
         ->and($stem->category->parent->code)->toBe('HIP')
         ->and($stem->category->parent->getTranslation('name', 'ar'))->toBe('الورك')

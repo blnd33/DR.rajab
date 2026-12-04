@@ -24,14 +24,14 @@ class ReportPrintController extends Controller
         abort_if($definition === null, 404);
         abort_unless(ReportRegistry::canOpen($user, $definition), 403);
 
-        $context = ReportContext::make($definition, $user, $request->only(['from', 'until', 'branch', 'currency', 'group']));
+        $context = ReportContext::make($definition, $user, $request->only(['from', 'until', 'branch', 'currency', 'group', 'idle', 'specialty', 'brand']));
         $rows = $definition->rows($context);
         $columns = $definition->visibleColumns($context);
         $branch = $context->branchIds !== null && count($context->branchIds) === 1 ? Branch::query()->find($context->branchIds[0]) : null;
 
         $meta = array_filter([
             __('Period') => in_array('period', $definition->filters(), true) ? Display::date($context->from).' → '.Display::date($context->until) : Display::date(now()),
-            __('Branch') => $branch->name ?? __('All my branches'),
+            __('Station') => $branch->name ?? __('All my stations'),
             __('Amounts in') => in_array('currency', $definition->filters(), true) ? $context->currency : null,
             __('Group by') => $context->group !== null ? ($definition->groups()[$context->group] ?? null) : null,
         ]);

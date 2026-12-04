@@ -2,6 +2,272 @@
 
 All notable changes per build phase.
 
+## [Client updates — Items list like the workbooks] — 2026-12-04
+
+### Changed
+- **Stock → Items list** opens on **Arthroplasty, Trauma, Spine, Sport medicine** (and **All items**, the full table as before), then the companies in the doctor's order:
+  - **Arthroplasty**: **ENOVIS** (opens on **LimaCorporate, Mathys, Empowr, DonJoy**), **Ortonom**, **Covision** → **Hip / Knee / Shoulder** → **Implants** (the items: section, size, usage, price) / **Instruments** (the instrument sets, with how many instruments each has).
+  - **Trauma**: **Mikron**, **Covision / Ortopro / Tipsan** (one window: Ortopro and Tipsan are part of Covision and shown with it), **MediMetal**, **Orthomedical**, **Sharma** → **Plates** (Cranial, Mini, Small Fragment, Large Fragment Plates, Screws for Plates) / **Nails** (Humerus Nail, ESIN / Elastic Nails, PFNA, Long PFNA, Femur Nail, Retrograde Femur Nail, Tibia Nail, Ankle Arthrodesis Nail) / **Cannulated Screws** (Cannulated, Herbert, Headless Screws) / **Instrument Sets** → the list. Covision shows only its own groups (Small/Large Fragment Plates, Screws for Plates, PFNA, Femur Nail, Tibia Nail, the three Cannulated Screws).
+  - **Spine**: **Mikron**, **Sharma**. **Sport medicine**: **Aleda**, **Doratek**, **Sharma**.
+  - Breadcrumbs at every step (`ItemsBrowserPage`, `/admin/items?specialty=…&company=…&area=…&group=…&kind=implants|instruments`).
+- **Mikron's items moved into the doctor's groups**: the workbook's sections ("SCREWS for SMALL FRAGMENT Plates", "PFNA Nail"…) become Plates → Screws for Plates, Nails → PFNA / Long PFNA (the right/left nails)…; its instrument sets go under Plates, Nails or Cannulated Screws. The import does the same from now on, and the stock reports show Trauma › Plates › Cranial Plates. (`CatalogStructure`, run by the migration and after every supplier import.)
+- **Catalog → Brands**: a company can be **part of** another, **open on its companies** (ENOVIS) or show them with it (Covision), **work in** several specialties with its **order** in each, and list the **groups it sells** (shown in the Items list before its items are in the system). "Lima (Enovis)" is renamed **LimaCorporate**.
+- **Tests**: the browsing at each step for Arthroplasty, Trauma, Spine and Sport medicine; the placing of Mikron's sections; wrong steps; All items.
+
+## [Client updates — import the supplier workbooks from the command line] — 2026-12-04
+
+### Added
+- **`php artisan orthotrack:import-catalog <workbook.xlsx> [more…]`**: imports supplier workbooks (Lima / Enovis, Mikron) into the Items list at once — the same checks and writing as Stock → Excel imports → Supplier catalog. Lima goes under **Hip, Knee and Shoulder** (Arthroplasty) with their sections, Mikron under **Trauma**; instruments and instrument sets too. Shows per workbook the new, updated, unchanged and not-imported rows; again = only what is new or changed. In the company of the command (`ORTHOTRACK_COMPANY=al_fadhaa` for Al-Fadhaa' Bureau). (`SupplierCatalogImporter`, also used by the sample data.)
+- **Tests**: import under its category, again without doubles, a missing workbook.
+
+## [Client updates — Pricelist by category] — 2026-11-27
+
+### Changed
+- **Pricelist by category**, like Catalogues: Pricelist (its home page and the side menu) shows **Arthroplasty, Trauma, Spine, Sport medicine** and **All companies**. A category shows its **companies** (brands such as Mikron, Lima) with how many items and how many with a price, plus All companies of that category; a company opens **its price list** — each item's name, company, cost, selling price and profit. **All companies** is the full price list (every company's items, with the company column). Print and Excel keep the category and company (`PricelistPage`, `/admin/pricelist?specialty=trauma`; `/admin/reports/price-list?specialty=trauma&brand=…`; `ReportContext` specialty / brand).
+- **Tests**: price list by category and company (and items without a company), the pages, printing, permissions.
+
+## [Client updates — Catalogues by category] — 2026-11-27
+
+### Changed
+- **Catalogues by category**: Catalogues (its home page and the side menu) shows the four categories with their icons — **Arthroplasty, Trauma, Spine, Sport medicine** — and **All catalogues**. A category shows its **companies** (windows with their number of documents); a company opens its **catalogue documents** (the folder as before). In the menu a category's companies show under it once it is open. A company not sorted into a category yet (Covision) shows on its own until it is.
+- A catalogue folder has a **Category** (Administration → Document folders, for the Catalogues section). Lima → Arthroplasty, Mikron → Trauma set by the migration (`2026_11_27_000200_add_specialty_to_document_folders`).
+- Section home pages show a section's own entries (what is under an entry is reached through it); window icons are larger.
+
+### Added
+- **All catalogues**: every company's catalogue documents in one list, with company and category; filter by category, company or archived (`AllCataloguesPage`, `/admin/catalogues/all`). A category's page: `CataloguesPage`, `/admin/catalogues?specialty=trauma`.
+- **Tests**: Lima / Mikron sorted, category only for catalogues, categories → companies → documents, All catalogues with its category filter, permissions.
+
+## [Client updates — section home pages, back / forward, thinner menu] — 2026-11-27
+
+### Added
+- **Every section of the side menu has its own home page**: clicking a section's name (Company Agents, Stock, Finance…) opens a page with a window for each entry of the section — the same entries as under it in the menu, which stays as it is; only what the user may open (`SectionPage`, `/admin/section?section=company-agents`; keys in `App\Support\SectionRegistry`, the same in every language). The arrow next to the name still folds the section (Filament's menu section copied to `resources/views/vendor/filament-panels/components/sidebar/group.blade.php`, only the name made a link).
+- **Back / forward arrows** at the top of every page, above its title (first in the top bar, moved on request), like a browser's; dimmed when there is nowhere to go. The windows of a section's page have a capital on every word, like the menu.
+
+### Changed
+- **A thinner side menu**: rows and sections closer together. The fold button at the top of the menu sits in a thin row of its own.
+
+## [Client updates — Sub distributors] — 2026-11-27
+
+### Added
+- **Company Agents → Sub Distributors** (right after Distributors, both companies): name, phone, city, notes and the **distributor they work under** (required, must be a distributor). The Distributors list shows how many sub distributors each has, and a distributor's page lists them. New agent type `sub_distributor`, `company_agents.distributor_id` (migration `2026_11_27_000100_add_sub_distributors`).
+- **Tests**: kept under their distributor, only their own information, the distributor required and checked, lists and pages, menu order.
+
+## [Client updates — no menu blink, page numbers at the top] — 2026-11-27
+
+### Changed
+- **The side menu no longer blinks**: clicking it swaps only the page (Filament single-page mode, `->spa()`); the menu, the top bar and their state stay. Addresses outside the admin pages — prints, labels, files, imports, the phone app, the company switch — still open as a whole page (`spaUrlExceptions`).
+- **Which page numbers show** (top and bottom): the first and the last page always, and two pages each side of the current one, with "…" between — page 5 of 77: 1 … 3 4 5 6 7 … 77; page 6: 1 … 4 5 6 7 8 … 77 (`App\Support\PageWindow`; Filament's page bar copied to `resources/views/vendor/filament/components/pagination/index.blade.php` with only that line changed).
+- **Page numbers above every list as well as below it** (Items List, Stock Movement, …): the same bar — "Showing 1 to 25 of …", per page, page numbers — at the top of the rows (`<x-table-top-pagination />`, table hook `CONTENT_BEFORE`). Like the bottom bar, it shows the page numbers when the list is wide enough and Previous / Next otherwise.
+## [Client updates — Items list per catalog] — 2026-11-22
+
+### Added
+- **Stock → Items list has a tab per catalog**: All · Arthroplasty · Lima (Enovis) · Trauma · Mikron, each with its item count. The supplier catalog import files the Lima / Enovis workbook under Arthroplasty (Hip, Knee, Shoulder) and the Mikron workbook under Trauma, so each tab shows only that workbook's items. One tab per specialty that has items; the label names the brand most of its items carry. A category without a specialty takes its parent's (`Category::specialtyMap()`).
+- **Tests**: tabs, counts and labels; each tab lists only its items; the page in English, Arabic and Kurdish.
+
+## [Client updates — Clear the Items list on the test site] — 2026-11-22
+
+### Added
+- **`php artisan orthotrack:clear-items`** (test site only, like `orthotrack:reset-test-site`): empties Stock → Items list and everything made of items — all stock (serials, lots, stock movements, stock-value history), transfers without kits or instruments, stock requests, write-offs, returns and their credit notes, stock counts, purchases, sales invoices with item lines, their supplier/customer balance lines and payment allocations, the item lines of kit checkouts and surgeries (+ commissions on them), and attached files. Keeps stations, logins, customers, suppliers, patients, surgeries, kits, instruments, cash boxes and every money movement. `--dry-run` shows the rows per table; otherwise it shows them and asks to type the site name (`--force` skips that). One transaction; the two ledgers it empties from are append-only again afterwards; recorded in the activity log (`ClearItemsService`). Docs: HOSTINGER.md § 7, TEST-SITE.md.
+- **Tests**: refused on a real site, nothing removed on a dry run or a wrong site name, full demo data cleared with stations, people, kits and cash box balances unchanged.
+
+## [Client updates — Inactive Stock Value / Inactive Stock Volume] — 2026-11-21
+
+### Added
+- **Two sections of their own in the side menu, under Stock: Inactive Stock Value and Inactive Stock Volume** (both companies). Stock on hand in a station that has not been used there — nothing sold, used in surgery, written off, returned to a supplier or counted out — for the chosen number of days (**Not used for**: 30 / 60 / 90 / 180 / 365 days, 90 by default), although it has been there that long (new stock is not inactive). Per item and station (with last used, in stock since, days not used), item, station or specialty; the value screen shows the value at true cost. Print and Excel like the other reports (`InactiveStockReport`, `InactiveStockValueReport`; report filter `idle`).
+- **Tests**: new stock is not inactive, use makes it active again, longer periods, value per item / station, the two menu sections.
+
+## [Client updates — Home page, menu button] — 2026-11-20
+
+### Changed
+- **Main page → Home page** everywhere (menu, title, links, help texts); Arabic and Kurdish already said "home page".
+- **The side menu's fold / unfold button ("<")** sits on its own line at the top of the menu, above Home Page, instead of in the top bar next to the company name (`<x-sidebar-toggle />`; computers only — on a phone the menu opens from the top bar as before).
+
+## [Client updates — Pricelist and Catalogues apart, stock volume / value per specialty] — 2026-11-20
+
+### Changed
+- **Pricelist and Catalogues are two separate sections** under Stock (Pricelist; Catalogues with Lima, Mikron, Covision directly in it), no longer one "Catalogues & Pricelist" section.
+- Stock item 3 is **"Stock Volume per Specialty > Category > Subcategory / Items Group > Item"** and item 4 **"Stock Value per Specialty > Category > Subcategory / Items Group > Item"** (same levels: specialty, category, subcategory, item; the value one opens per specialty too).
+
+## [Client updates — menu capitals, stock per specialty, Catalogues & Pricelist] — 2026-11-20
+
+### Changed
+- **Every word of the menus starts with a capital letter** (the doctor's choice), across the whole admin: "Inventory / Stock Volume", "PL / Invoice / Dual Use / COO". Shown with `text-transform: capitalize` on the menu labels (`<x-nav-title-case />`), so the texts, exports and prints are unchanged; long names wrap instead of being cut off.
+- **Item / group / subgroup stock → "Stock per Specialty > Category > Subcategory / Items Group > Item"**: adds up per specialty (Arthroplasty, Trauma…, the nearest one up the category tree), specialty > category, specialty > category > subcategory, or item. **Stock value per item / group** groups the same way; the Pricelist shows the category.
+- **Pricelist and Catalogues are a section of their own under Stock: "Catalogues & Pricelist"** (no longer inside Stock).
+- **Stock movement totals is off the menu** (Stock movement shows the movements; the totals screen still opens from its address and prints / exports).
+
+## [Client updates — Stock menu] — 2026-11-20
+
+### Changed
+- **Stock menu, in the client's order** (both companies): 1. **Inventory / stock volume** (new) · 2. **Stock value** (moved from Reports) · 3. **Item / group / subgroup stock** (new) · 4. **Stock value per item / group** (new) · 5. **Stock movement** (the movements list, renamed) and **Stock movement totals** (moved from Reports) · 6. **Input** (new) · 7. **Output** (new) · 8. **Items list** (Catalog → Products, moved and renamed) · **Pricelist** (new) · **Catalogues** (moved from its own section; Lima, Mikron, Covision under it) — then the existing Receive stock, Serial units, Lots, Low stock, Recall search, Excel imports.
+- Reports no longer lists Stock value and Stock movements (they are in Stock).
+
+### Added
+- **Inventory / stock volume**: the whole stock on hand now — **Iraq, Kurdistan, and Iraq and Kurdistan** (stations, items, pieces) — and per item (columns Iraq | Kurdistan | Iraq and Kurdistan), per governorate (all of the company's, with or without stock), per station, or per item and station.
+- **Item / group / subgroup stock** and **Stock value per item / group**: on hand (and value at true cost) per group = top category, subgroup = the category under it, or item.
+- **Input / Output**: the movements that brought stock into the company (opening, imports, purchases, returns in, count corrections that added) or took it out (sales, surgery use, write-offs, returns to suppliers, count corrections that removed); transfers and instrument-set moves are neither (`MovementType::inputs()/outputs()`).
+- **Pricelist**: every active item with cost price, selling price and profit % (items with a selling price, or all); needs the profit permission.
+- All of them print and export like the other reports, in the three languages (`OnHandStock`, `InventoryReport`, `GroupStockReport`, `StockValueByItemReport`, `StockInputReport`, `StockOutputReport`, `PriceListReport`).
+- **Tests**: quantities per item / station, group / subgroup, values, input vs output (a write-off is output), pricelist profit, menu order.
+
+## [Client updates — one sign-in for both companies] — 2026-11-19
+
+### Changed
+- **Al-Fadhaa' Bureau has no login of its own.** Everyone signs in to KurdishMedicus (the main company). KurdishMedicus' super admin opens Al-Fadhaa' Bureau with the button next to the company name: a one-minute, one-time signed link signs the same person in there; their account is copied into Al-Fadhaa' Bureau (Super Admin, all stations, a random password nobody knows) so what they do is recorded under their name (`CompanyAccountService`, `CompanyEnterController`). Anyone not signed in to Al-Fadhaa' Bureau (e.g. the session ran out) goes back to KurdishMedicus' sign-in (`SendGuestsToMainCompany`).
+- **No company button on the sign-in page.**
+- New permission **`companies.switch`** (open the other company): Super Admin; not part of the Manager role unless given on purpose.
+- `orthotrack:setup-company` also replaces a company name still at the system default (*OrthoTrack*), and the button never shows that default — it shows the company's own name.
+- `orthotrack:setup-company` refuses to run when `ORTHOTRACK_COMPANY` names a company that has no database (instead of preparing KurdishMedicus).
+
+## [Client updates — two companies, separate data] — 2026-11-19
+
+### Changed
+- **Al-Fadhaa' Bureau is now a company of its own** (replaces the zero-only Main page of the previous entry): same system, **separate data**. Each company has its own database — staff and logins, stations, stock, money, documents, settings — and its own session, cache, uploaded files and backups (`App\Support\CompanyContext`). The company is chosen when the request starts: the top-bar switch (also on the sign-in page) sets a cookie; commands and cron use `ORTHOTRACK_COMPANY=al_fadhaa`. Switching company opens the other company's own system (sign in there; automatic on the test site).
+- **One switch button, next to the company name** (and on the sign-in page): in KurdishMedicus it says *Al-Fadhaa' Bureau*; in Al-Fadhaa' Bureau it shows KurdishMedicus' own name (its Settings → company name).
+- **Each company sees only its own governorates** on the Main page overview: KurdishMedicus all 19, Al-Fadhaa' Bureau **Baghdad, Karbala, Babil** (only "Total in Iraq"; the Iraq-and-Kurdistan total only when a company works in both).
+- - A company is switched on by giving it a database: `ORTHOTRACK_AL_FADHAA_DATABASE` (same server and login as `DB_*`). The switch only shows when it has one.
+
+### Added
+- **`orthotrack:setup-company`**: tables, base data, company name and stations of the current company — Al-Fadhaa' Bureau: **Baghdad, Karbala, Babil** (governorates set, so the Main page shows them green). Safe to run again.
+- **`orthotrack:migrate-all`**: database changes for every company.
+- **Tests**: a company only with a database; its own database, session, cache, files, backups and permission cache; setup with stations; data never mixes (second database as SQLite); the command-line company; the switch.
+- docs/TEST-SITE.md: *Two companies* — server steps and the second cron line.
+
+## [Client updates — Al-Fadhaa' Bureau] — 2026-11-19
+
+### Added
+- **Company switch in the top bar** (where the top-bar search was): **KurdishMedicus | Al-Fadhaa' Bureau** (Arabic *مكتب الفضاء*, Kurdish *نووسینگەی ئەلفەزاء*); the chosen one is highlighted. Clicking a company opens its **Main page**.
+- **Al-Fadhaa' Bureau's Main page** is the same page as KurdishMedicus' — specialty and overview buttons, search, stock, money, invoices, waiting work, surgeries, expiry, charts, most used implants — for that company's own stations. It has none yet, so **everything shows zero** (*This company has no stations yet…*). The system-wide boxes (alerts, users, Daily Business Report) stay on KurdishMedicus' page only; the station picker is hidden there.
+  - How: all stations belong to KurdishMedicus; in another company every branch-based permission finds no station (`AdminCompany`, `BranchScopeResolver::focusNoBranches`, `FocusAdminBranch`), so screens stay but show nothing.
+- **Tests**: switch and back, zero stock and overview, unknown company, guests.
+
+## [Client updates — Arthroplasty icon] — 2026-11-19
+
+### Changed
+- **Arthroplasty icon**: now the hip implant alone — ball in its cup, neck with collar, tapered stem (`resources/svg/hip-prosthesis.svg`).
+
+## [Client updates — round flags, one search, Daily Business Report, specialty icons] — 2026-11-19
+
+### Changed
+- **Language flags are round** (the middle of each flag in a circle) in the top bar, the language menu and the sign-in page.
+- **One search**: the top-bar search is removed; *Search the whole system* on the Main page stays.
+- **Morning report → Daily Business Report** everywhere (menu, page, phone app, profile, settings, notification, permission) — Arabic *تقرير الأعمال اليومي*, Kurdish *ڕاپۆرتی ڕۆژانەی کار*.
+- **Specialty icons** (Main page buttons and overview): new line drawings — Trauma a broken bone, Spine the vertebrae, Sport medicine the knee, Arthroplasty a hip prosthesis (`resources/svg`, icon set `ot-`), shown larger.
+
+## [Test site — sample data from the supplier workbook] — 2026-11-19
+
+### Added
+- **`php artisan orthotrack:sample-data <workbook.xlsx>`** (`SampleDataService`), for the test site, from the doctor's own supplier workbook (e.g. *IT_MIKRON_Trauma_items*): exchange rates if none (1 USD = 1,460 IQD, 1 EUR = 1.08 USD); five stations — Duhok, Erbil, Sulaymaniyah, Baghdad, Basra, each with its governorate; the whole workbook through the normal supplier-catalog import; **60 products in stock** (`--products=`) spread over the stations, one lot each (`SMP-<station>-001`…), received through the stock ledger at their test cost; then the **test prices** (1, 2, 3… USD by SKU, selling + 20 %). Runs again without adding anything twice; refused on a real site (docs/TEST-SITE.md).
+- **Tests**: stations, import, stock and prices; a second run; refused on a real site; the command.
+
+## [Test site — open without signing in] — 2026-11-19
+
+### Added
+- **`ORTHOTRACK_AUTO_LOGIN`** (test site only): with `ORTHOTRACK_TEST_SITE=true`, every visitor is signed in automatically — as the first active super admin (`true`) or as a named account (a username). No login page, no two-factor step. The test-site strip says *Open without signing in.* Ignored on any site that is not a test site, so the real site always asks to sign in; remove the line to ask again (`AutoLogin`, `AutoLoginOnTestSite`, docs/TEST-SITE.md).
+- **Tests**: admin panel and phone app open without signing in, the named account, never on a real site, off / unknown account.
+
+## [Test site — test prices] — 2026-11-19
+
+### Added
+- **`php artisan prices:test-fill`** (`TestPricingService`), asked for the test site: every product that has stock, in **SKU order**, gets a cost of **1, 2, 3… USD**, and a **selling price of cost + 20 %** (1.20, 2.40, 3.60…). The **pieces already in stock** get the same cost through the normal stock correction (reason *"Test prices…"*, one ledger row each), so Stock value, Sales and profit and the Main page show these numbers. Products without stock keep their price.
+  - `--dry-run` shows the list first; it asks before changing anything (`--force` to skip). Options `--start`, `--step`, `--markup`, `--user`.
+  - A piece with landed costs keeps them (its base cost is lowered so the total is the test cost); one whose landed costs are in another currency is left as it is and counted.
+- **Tests**: order and prices, products and pieces (serial and lot) with the ledger, start / step / markup, permissions, the command with its preview.
+
+## [Client updates — company documents] — 2026-11-19
+
+### Added
+- **Company documents in the side menu**: four new sections, each folder an entry inside it:
+  - **Catalogues**: Lima, Mikron, Covision.
+  - **Official company documents**: Company registration.
+  - **Supplier company documents**: Contractual, Declarations, PL / invoice / Dual use / COO, Others.
+  - **Shipment documents**: AWB, Customs clearance, Income tax, Internal transport, Other.
+  - In the existing **Finance** menu: Legal / Regulatory department, Internal transport invoices / PL.
+- **A folder** (`DocumentFolderPage`, `/admin/documents?folder=…`): upload a document (title, reference number, document date, optional expiry date, notes, one or more files — PDF, Word, Excel, photos or zip, up to 50 MB each), open / download its files, search, add files later, edit the details. Nothing is deleted: a document is **archived with a reason** (Archived filter) and can be brought back. Expiry dates show red when passed, amber within 30 days.
+- **Administration → Document folders**: the super admin adds a folder (e.g. a new catalogue supplier) in any section, renames it (three languages), reorders or hides it; the menu follows at once (`DocumentNavigation`).
+- Permissions *View company documents*, *Upload and archive company documents*, *Add and rename document folders* (`documents.*`), given to Super Admin and Manager; files are private (opened only by people who may view documents).
+- Tables `document_folders`, `company_documents`; attachment kind `document` (`2026_11_19_000300_add_company_documents`, which also creates the folders above).
+- **Tests**: the folders and their sections, upload / edit / archive / bring back, wrong files and dates, permissions and private files, the menu (new and hidden folders), upload from the page, every language.
+
+## [Client updates — Main page buttons, overview by region, search] — 2026-11-19
+
+### Added
+- **Big buttons in the centre of the Main page** (`OverviewLauncher`, shown first):
+  - Row 1: **Arthroplasty · Trauma · Spine · Sport medicine** and a **search over the whole system**.
+  - Row 2: **Stations · Stock · Value · Sales · Profit**.
+- **Overview page** (`/admin/overview`, `OverviewPage` + `OverviewService`):
+  - A row-2 button shows **Total in Iraq** (the 15 governorates outside the Kurdistan Region), **Total in Kurdistan** (Duhok, Erbil, Sulaymaniyah, Halabja) and **Iraq and Kurdistan**, then the **19 governorates** — green where there is something, red where there is nothing. A governorate → the four specialties with their numbers → product by product (SKU, product, station).
+  - A specialty button shows every button's numbers for that specialty per region, the governorates, and a governorate product by product.
+  - Stock = pieces on hand; Value = true cost in USD; Sales and Profit = like the Sales and profit report, in USD, with a period (Today / This month / This year / All time / dates; this month by default). Stations count the stations there (with a specialty: those holding its stock).
+  - Each button only for people who may see it, and only their stations: stock & stations `stock.view`, value `stock.view_cost`, sales `reports.view`, profit `reports.profit`.
+- **Search the whole system** (`SystemSearch`): codes (serial, lot, barcode, SKU, instrument set, document numbers), every admin list the person may open, and product / hospital / station names in all three languages.
+- **Station governorate** (Administration → Stations) and **category specialty** (Catalog → Categories; a product takes the nearest one up its category tree). Existing stations and categories are filled with a best guess from their names; supplier imports set it (Lima → Arthroplasty, Mikron → Trauma). Stations without a governorate are listed on the overview so they can be fixed (`2026_11_19_000200_add_governorates_and_specialties`).
+- **Tests**: regions and guesses, stock / value / sales / profit per region, governorate and specialty, permissions and stations, walking through the screens, every language, the search.
+
+## [Client updates — company agents and drivers] — 2026-11-19
+
+### Added
+- **Company agents** in the admin side menu (permission *Manage company agents and drivers*, `agents.manage`: Super Admin and Manager). Kept by the super admin; none of them signs in; never deleted (made inactive):
+  - **Distributors**: name, phone, city, notes.
+  - **Direct sellers**: city, persons, value (amount + currency), stock.
+  - **Representatives**: CV, salary, fee per mission.
+  - **Partners**: city, stocks (share %), value, profit per month and per year (empty year = month × 12).
+  - **Technicians**: the existing technicians moved here from Clinical, now with CV, position and salary (shown only with `agents.manage`). Still picked on surgeries; their history stays.
+  - **Employees**: CV, position, salary, and an optional link to their system account (one account per employee, never a technician).
+  - Money is an amount with IQD, USD or EUR. CVs (PDF, Word or photo, up to 10 MB) are private attachments; a new CV is kept next to the old ones.
+- **Drivers** (Company agents → Drivers): driver name and number, car type, our car or the driver's own, and the **car plate**:
+  - English plate: 2-digit code, letter, number → `24 A 3003`.
+  - Arabic plate: number and *Iraq* or the governorate (all 19) → `12345 دهوك`.
+  - The form checks the format and shows how the plate reads; Arabic-Indic digits are stored as Western digits (`App\Support\Plate`).
+  - **Trips** per driver: date of arrival, date received (can be added later with *Mark received*), and what we paid in IQD, USD or EUR, with the totals per currency. Recorded only — no cash box moves. A wrong trip is voided with a reason (the amount is never edited).
+- Tables `company_agents`, `drivers`, `driver_trips`; attachment kind `cv` (`2026_11_19_000100_add_company_agents`). Demo data: one or two of each agent, two drivers with trips.
+- **Tests**: what each kind keeps, money and share rules, CV upload and privacy, employee account links, technician profiles, both plate kinds and the wrong ones, trips (totals, dates, void), the screens in every language.
+
+## [Client updates — new names, language flags, KM badge] — 2026-11-19
+
+Names changed everywhere on screen, in English, Arabic and Kurdish (menus, pages, forms, messages, reports, notifications, Excel help, permission names). Only the words people see changed — database tables, URLs and codes stay the same.
+
+### Changed
+- **Dashboard → Main page** (AR: الصفحة الرئيسية, KU: پەڕەی سەرەکی).
+- **Branches → Stations** (AR: المحطات — feminine, so the sentences around it were adjusted; KU: وێستگەکان). The Excel import column is now *Station*; files with the old *Branch* column still import.
+- **Kits → Instrument sets** (AR: أطقم الأدوات, KU: سێتی ئامێر), so they are not confused with the single **instruments** inside them, which keep their name. Kit types → Instrument set types, Kits report → Instrument sets report.
+- **Morning summary → Morning report** (AR: التقرير الصباحي, KU: ڕاپۆرتی بەیانیان).
+- **Language switcher with flags**: English 🇺🇸 United States, العربية Iraq, کوردی Kurdistan. In the admin and phone top bars it is now a small menu showing the current flag; the sign-in page shows all three with their flags (`<x-flag>`, `config('locales.supported.*.flag')`).
+- **Profile badge KM** (KurdishMedicus): the admin top-bar picture and the *Me* button in the phone app (`KmAvatarProvider`, `public/icons/km-avatar.svg`); no more initials from an outside avatar service.
+
+## [Client updates — branch switcher, who owes us, product categories] — 2026-11-15
+
+### Added
+- **Branch switcher in the admin top bar** (*All branches* or one branch, among the person's own). Everything branch-based follows it: lists, dashboard cards, reports, graphs, pickers and actions (`BranchScopeResolver::focus`, only for the person who chose it; permissions that are not about a branch are untouched). Users and Technicians list only the chosen branch's accounts; doctor and technician pickers show only the people who work in the branch (admin: the branch on the form; phone: the current branch).
+- **Manager** role (built in, every permission). Give the manager's account *All branches* and it sees every branch, report and graph.
+- **Technicians have branches** (form, list, demo data).
+- **Dashboard → Invoices: paid and not paid**: received this month, still owed to us (USD at today's rate, each currency underneath), how many invoices wait and the oldest; **Who owes us** — each unpaid invoice with who owes it, what it is for (items or surgery), the doctor (lead surgeon, or the seller of a sale), the amount, days waiting and *Mark as paid*.
+- **Invoices report** (Reports): each invoice, or added up by who owes, by doctor or paid / not paid — total, paid, still owed; print and Excel like the other reports.
+- **Choose surgery products by category** (admin and phone): Category → Product (only products with stock in the branch; a parent category includes its children) → Serial for a serial item or Quantity for a lot item. Scanning still works. The phone list is part of the page, so it works offline.
+- **Tests**: branch narrowing and the switch, pickers by branch, Users by branch, the Manager role, the report groups, the dashboard widgets, the category picker.
+
+## [Client updates — language, expenses, technicians, invoices] — 2026-11-15
+
+Changes asked by the client: language from every page, currency and editing on expenses, technicians instead of assistants, and invoices for everything with a paid / not paid switch.
+
+### Added
+- **Language switcher in the top bar** of the admin panel and the phone app (still on the sign-in page too). The choice is saved on the account, so both apps follow it.
+- **Expense currency**: the expense form (admin and phone) asks the currency first (USD / EUR / IQD) and lists only the boxes holding it; the service refuses a box in another currency.
+- **Edit an expense** (`expenses.update`, Accountant): one waiting for approval is changed in place and its approval request follows; a paid one needs a reason and is corrected in its box — the old payment is reversed (new ledger row) and the corrected amount paid again.
+- **Technicians** (*Clinical → Technicians*, `technicians.manage`): one account per technician that never signs in and has no permissions (role `technician` kept empty, panels refused, `hasPermissionTo` always false). The surgery form (admin and phone) picks **technicians** instead of assistants; older surgeries keep their assistants. Each technician's page lists their surgeries, this month's count and the fees per currency.
+- **Graphs → Technicians**: surgeries by technician, technician work per month (one line each), surgery money by technician (in the chosen currency), technician work by surgery type.
+- **Surgery fee**: optional amount + currency on the surgery form; a completed surgery with a fee gets an **unpaid invoice**. *Make an invoice* on a completed surgery without one. Cancelling a surgery voids its unpaid invoice (a paid one must be marked not paid first).
+- **Invoices** (*Finance → Invoices*, the former *Sales*): sales and surgery invoices together, tabs *Not paid / Paid / All* and the unpaid total per currency. **Mark as paid** (`invoices.mark_paid`) takes the money into a box of the invoice's currency — only then it counts as received; **Mark as not paid** (with a reason) reverses it. **Edit** (`invoices.update`) while unpaid: buyer, notes, due date, a surgery's fee and currency, a sale's line amounts and discount (items stay; void to change them). Credit invoices keep their customer-payment flow.
+- New sale (admin and phone): an **Already paid** tick; without it the sale is saved on an unpaid *Pay later* invoice (stock leaves, the money waits).
+- Demo data: two technicians on the demo surgeries, one surgery invoice paid and one waiting.
+- **Tests**: expense currency and editing, technicians (no sign-in, no permissions, on surgeries, graphs), invoices (surgery fee, mark paid / not paid, edit, pay-later sale, void after re-payment, cancel rules), the counter sale with and without the tick.
+
+### Changed
+- The **patient is optional** on a surgery; a patient file is only made when a name was typed (database check relaxed to hospital + surgery type).
+- Voiding a sale reverses only receipts still standing (one marked paid, then not paid, is already reversed) and resets a surgery's billing.
+- Sales report counts and the *Sales by currency* graph read sale invoices only.
+- `Pg::check` runs unprepared so PDO does not read the jsonb `?` operator as a placeholder (fresh migrations failed on PHP 8.3 + PostgreSQL).
+
 ## [Phase 6 — Quick answers] — 2026-11-11
 
 A chat-style screen with **ready-made questions** and a box to **type or scan any code** ([plan](docs/phases/PHASE-6-PLAN.md) §3). No AI: answers come straight from the facts and the existing lookups, so they are exact and cost nothing to run.

@@ -23,7 +23,7 @@ final class PermissionRegistry
             'access' => [
                 'admin.access' => ['Open the admin panel', false],
                 'ops.access' => ['Open the operations app', false],
-                'dashboard.view' => ['View the admin dashboard', true],
+                'dashboard.view' => ['View the admin main page', true],
             ],
             'users' => [
                 'users.view_any' => ['View users', false],
@@ -31,21 +31,21 @@ final class PermissionRegistry
                 'users.update' => ['Edit users', false],
                 'users.deactivate' => ['Deactivate users', false],
                 'users.manage_sessions' => ['Log out user devices', false],
-                'users.manage_permissions' => ['Change user permissions and branch scope', false],
+                'users.manage_permissions' => ['Change user permissions and station scope', false],
                 'roles.view_any' => ['View roles', false],
                 'roles.manage' => ['Create and edit roles', false],
             ],
             'branches' => [
-                'branches.view_any' => ['View branches', false],
-                'branches.create' => ['Add branches', false],
-                'branches.update' => ['Edit branches', false],
-                'branches.close' => ['Close and reopen branches', false],
-                'branches.delete' => ['Delete empty branches', false],
+                'branches.view_any' => ['View stations', false],
+                'branches.create' => ['Add stations', false],
+                'branches.update' => ['Edit stations', false],
+                'branches.close' => ['Close and reopen stations', false],
+                'branches.delete' => ['Delete empty stations', false],
             ],
             'settings' => [
                 'settings.manage' => ['Edit system settings', false],
                 'settings.expiry_levels' => ['Edit expiry levels and colors', false],
-                'settings.lists' => ['Edit lists (categories, surgery types, kit types…)', false],
+                'settings.lists' => ['Edit lists (categories, surgery types, instrument set types…)', false],
                 'activity.view_any' => ['View the activity log', true],
                 'system.health' => ['View system health and backups', false],
             ],
@@ -77,7 +77,7 @@ final class PermissionRegistry
                 'transfers.receive' => ['Receive transfers', true],
                 'transfers.cancel' => ['Cancel transfers before receiving', true],
                 'stock_requests.view_any' => ['View stock requests', true],
-                'stock_requests.create' => ['Request stock from another branch', true],
+                'stock_requests.create' => ['Request stock from another station', true],
                 'stock_requests.approve' => ['Approve or reject stock requests', true],
             ],
             'returns' => [
@@ -105,13 +105,14 @@ final class PermissionRegistry
                 'surgeries.view_any' => ['View surgeries', true],
                 'surgeries.create' => ['Log surgeries', true],
                 'surgeries.cancel' => ['Cancel surgeries', true],
+                'technicians.manage' => ['Add and edit technicians', false],
             ],
             'kits' => [
-                'kits.view_any' => ['View kits and instruments', true],
-                'kits.manage' => ['Create and edit kits', true],
-                'kits.prepare' => ['Prepare and refill kits', true],
-                'kits.checkout' => ['Check out kits to hospitals', true],
-                'kits.return' => ['Return and reconcile kits', true],
+                'kits.view_any' => ['View instrument sets and instruments', true],
+                'kits.manage' => ['Create and edit instrument sets', true],
+                'kits.prepare' => ['Prepare and refill instrument sets', true],
+                'kits.checkout' => ['Check out instrument sets to hospitals', true],
+                'kits.return' => ['Return and reconcile instrument sets', true],
                 'kits.resolve_unaccounted' => ['Resolve unaccounted implants', true],
                 'instruments.manage' => ['Create and edit instruments', true],
             ],
@@ -140,9 +141,13 @@ final class PermissionRegistry
                 'sales.view_any' => ['View sales', true],
                 'sales.create' => ['Create sales', true],
                 'sales.void' => ['Void sales', true],
+                'invoices.view_any' => ['View invoices (sales and surgeries)', true],
+                'invoices.update' => ['Edit unpaid invoices', true],
+                'invoices.mark_paid' => ['Mark invoices paid (or not paid)', true],
                 'customer_payments.create' => ['Receive customer payments', true],
                 'expenses.view_any' => ['View expenses', true],
                 'expenses.create' => ['Record expenses', true],
+                'expenses.update' => ['Edit expenses (a paid one is corrected in its box)', true],
                 'expenses.approve' => ['Approve large expenses', true],
                 'expenses.recurring' => ['Manage recurring expenses', true],
                 'commissions.manage' => ['Manage doctor commissions', false],
@@ -152,8 +157,19 @@ final class PermissionRegistry
                 'reports.profit' => ['View profit reports', true],
                 'reports.export' => ['Export reports', true],
             ],
+            'agents' => [
+                'agents.manage' => ['Manage company agents and drivers', false],
+            ],
+            'companies' => [
+                'companies.switch' => ["Open Al-Fadhaa' Bureau from KurdishMedicus (no login of its own)", false],
+            ],
+            'documents' => [
+                'documents.view' => ['View company documents', false],
+                'documents.upload' => ['Upload and archive company documents', false],
+                'documents.folders' => ['Add and rename document folders', false],
+            ],
             'insight' => [
-                'summary.receive' => ['Receive the morning summary', false],
+                'summary.receive' => ['Receive the Daily Business Report', false],
                 'assistant.use' => ['Use Quick answers', false],
             ],
         ];
@@ -208,7 +224,7 @@ final class PermissionRegistry
         return match ($group) {
             'access' => __('Access'),
             'users' => __('Users & roles'),
-            'branches' => __('Branches'),
+            'branches' => __('Stations'),
             'settings' => __('Settings & system'),
             'catalog' => __('Product catalog'),
             'stock' => __('Stock'),
@@ -216,12 +232,15 @@ final class PermissionRegistry
             'returns' => __('Returns & write-offs'),
             'counts' => __('Stock counts'),
             'clinical' => __('Hospitals, patients & surgeries'),
-            'kits' => __('Kits & instruments'),
+            'kits' => __('Instrument sets & instruments'),
             'money' => __('Cash & currency'),
             'purchasing' => __('Suppliers & purchases'),
             'sales' => __('Sales & expenses'),
             'reports' => __('Reports'),
-            'insight' => __('Morning summary & Quick answers'),
+            'agents' => __('Company agents'),
+            'documents' => __('Company documents'),
+            'companies' => __('Companies'),
+            'insight' => __('Daily Business Report & Quick answers'),
             default => $group,
         };
     }
@@ -236,6 +255,10 @@ final class PermissionRegistry
         return [
             Role::SuperAdmin->value => [],
 
+            // Sees and does everything the system offers (an editable role, unlike Super Admin).
+            // Opening Al-Fadhaa' Bureau stays with Super Admin unless given to the role on purpose.
+            Role::Manager->value => array_values(array_diff(self::names(), ['companies.switch'])),
+
             Role::Accountant->value => [
                 'admin.access', 'dashboard.view',
                 'branches.view_any', 'activity.view_any',
@@ -249,7 +272,8 @@ final class PermissionRegistry
                 'purchases.view_any', 'purchases.create', 'purchases.landed_costs',
                 'supplier_payments.create',
                 'sales.view_any',
-                'expenses.view_any', 'expenses.create', 'expenses.recurring',
+                'invoices.view_any', 'invoices.update', 'invoices.mark_paid',
+                'expenses.view_any', 'expenses.create', 'expenses.update', 'expenses.recurring',
                 'reports.view', 'reports.profit', 'reports.export',
                 'summary.receive', 'assistant.use',
             ],
@@ -274,9 +298,13 @@ final class PermissionRegistry
                 'cash_boxes.view_any', 'cash_boxes.close_day',
                 'currency_exchange.create', 'exchange_rates.view_any',
                 'sales.view_any', 'sales.create', 'customer_payments.create',
+                'invoices.view_any', 'invoices.mark_paid',
                 'expenses.view_any', 'expenses.create',
                 'assistant.use',
             ],
+
+            // Technicians never sign in: no permissions, ever (RoleService keeps it empty).
+            Role::Technician->value => [],
 
             Role::BranchStaff->value => [
                 'ops.access',

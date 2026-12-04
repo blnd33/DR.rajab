@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Enums\InvoiceKind;
 use App\Enums\SalesInvoiceStatus;
 use App\Models\Branch;
 use App\Models\Customer;
@@ -47,7 +48,7 @@ class SalesProfitReport extends Report
         return [
             'month' => __('Month'),
             'product' => __('Product'),
-            'branch' => __('Branch'),
+            'branch' => __('Station'),
             'customer' => __('Hospital / customer'),
             'line' => __('Sale line (each piece, with %)'),
         ];
@@ -57,7 +58,7 @@ class SalesProfitReport extends Report
     {
         $head = match ($context->group) {
             'product' => [ReportColumn::code('sku', __('SKU')), ReportColumn::text('product', __('Product'))],
-            'branch' => [ReportColumn::text('branch', __('Branch'))],
+            'branch' => [ReportColumn::text('branch', __('Station'))],
             'customer' => [ReportColumn::text('customer', __('Hospital / customer'))],
             'line' => [ReportColumn::code('invoice', __('Invoice')), ReportColumn::code('sku', __('SKU')), ReportColumn::text('product', __('Product'))],
             default => [ReportColumn::code('month', __('Month'))],
@@ -199,6 +200,7 @@ class SalesProfitReport extends Report
 
         // An invoice can sit in more than one row (per product); count each once.
         $totals['invoices'] = (string) SalesInvoice::query()
+            ->where('kind', InvoiceKind::Sale->value)
             ->whereNotIn('status', [SalesInvoiceStatus::Draft->value, SalesInvoiceStatus::Voided->value])
             ->whereBetween('issued_at', $context->bounds())
             ->when($context->branchIds !== null, fn ($q) => $q->whereIn('branch_id', $context->branchIds))

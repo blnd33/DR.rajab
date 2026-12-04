@@ -126,6 +126,8 @@ class SupplierCatalogRowHandler implements ReadsWorkbook, RowHandler
                 $data['description'] ?? null,
                 UsageLevel::tryFrom((string) ($data['usage'] ?? '')),
                 $data['items'] ?? [],
+                filled($data['area'] ?? null) ? $this->catalog->category((string) $data['area'], null) : null,
+                filled($data['brand'] ?? null) ? Brand::query()->firstOrCreate(['name' => mb_substr((string) $data['brand'], 0, 120)]) : null,
             ),
             default => throw new RowFailed(__('Unknown row.')),
         };
@@ -242,7 +244,7 @@ class SupplierCatalogRowHandler implements ReadsWorkbook, RowHandler
         }
 
         /** @var KitType|null $kitType */
-        $kitType = KitType::query()->with('templateItems.instrumentType')->where('code', $code)->first();
+        $kitType = KitType::query()->with(['templateItems.instrumentType', 'category', 'brand'])->where('code', $code)->first();
         $result->isNew = $kitType === null;
         $usage = UsageLevel::tryFrom((string) ($row['usage'] ?? ''));
         $area = __(SupplierCatalogService::AREAS[$row['area']] ?? (string) $row['area'], [], 'en');
@@ -252,6 +254,9 @@ class SupplierCatalogRowHandler implements ReadsWorkbook, RowHandler
         $result->change('name_en', $kitType?->getTranslation('name', 'en', false) ?: null, $row['name']);
         $result->change('description', $kitType?->getTranslation('description', 'en', false) ?: null, $description);
         $result->change('usage_level', $kitType?->usage_level?->getLabel(), $usage?->getLabel());
+        // Items list → company → Hip / Knee / Shoulder → Instruments: the set's area and company.
+        $result->change('area', $kitType?->category?->getTranslation('name', 'en', false) ?: null, SupplierCatalogService::AREAS[$row['area']] ?? (string) $row['area']);
+        $result->change('brand', $kitType?->brand?->name, $row['brand'] ?? null);
 
         if ($items !== []) {
             $old = $kitType?->templateItems->whereNull('product_id')
@@ -265,7 +270,7 @@ class SupplierCatalogRowHandler implements ReadsWorkbook, RowHandler
             $result->warn(__('No contents for this set on the details sheets.'));
         }
 
-        $result->normalized = ['code' => $code, 'name' => mb_substr((string) $row['name'], 0, 191), 'description' => $description, 'usage' => $usage?->value, 'items' => $items];
+        $result->normalized = ['code' => $code, 'name' => mb_substr((string) $row['name'], 0, 191), 'description' => $description, 'usage' => $usage?->value, 'items' => $items, 'area' => $row['area'] ?? null, 'brand' => $row['brand'] ?? null];
         $result->targetType = KitType::class;
         $result->targetId = $kitType?->id;
 

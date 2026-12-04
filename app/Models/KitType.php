@@ -6,6 +6,7 @@ use App\Enums\UsageLevel;
 use App\Models\Concerns\HasCleanTranslations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -17,6 +18,8 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string $code
  * @property string $name
  * @property ?string $description
+ * @property ?int $category_id Its area: Hip, Knee, Shoulder or Trauma
+ * @property ?int $brand_id Its company (LimaCorporate, Mikron…)
  * @property ?UsageLevel $usage_level
  * @property bool $is_active
  */
@@ -28,7 +31,7 @@ class KitType extends Model
     /** @var list<string> */
     public array $translatable = ['name', 'description'];
 
-    protected $fillable = ['code', 'name', 'description', 'usage_level', 'is_active'];
+    protected $fillable = ['code', 'category_id', 'brand_id', 'name', 'description', 'usage_level', 'is_active'];
 
     protected function casts(): array
     {
@@ -43,6 +46,22 @@ class KitType extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()->useLogName('kit_types')->logFillable()->logOnlyDirty()->dontSubmitEmptyLogs();
+    }
+
+    /**
+     * The area of the set: Hip, Knee, Shoulder or Trauma.
+     *
+     * @return BelongsTo<Category, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /** @return BelongsTo<Brand, $this> */
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
     }
 
     /** @return HasMany<KitTemplateItem, $this> */

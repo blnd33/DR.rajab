@@ -46,9 +46,12 @@ abstract class ReportPage extends Page implements HasTable
         return app(static::$reportClass);
     }
 
+    /** Shown in the Stock menu instead of Reports. */
+    protected static bool $inStockMenu = false;
+
     public static function getNavigationGroup(): ?string
     {
-        return __('Reports');
+        return static::$inStockMenu ? __('Stock') : __('Reports');
     }
 
     public static function getNavigationLabel(): string
@@ -98,6 +101,7 @@ abstract class ReportPage extends Page implements HasTable
             'branch' => $filters['branch']['value'] ?? null,
             'currency' => $filters['currency']['value'] ?? null,
             'group' => $filters['group']['value'] ?? null,
+            'idle' => $filters['idle']['value'] ?? null,
         ];
     }
 
@@ -160,7 +164,7 @@ abstract class ReportPage extends Page implements HasTable
             ]))
             ->emptyStateIcon(Heroicon::OutlinedChartBar)
             ->emptyStateHeading(__('Nothing in this period'))
-            ->emptyStateDescription(__('Change the dates or the branch.'));
+            ->emptyStateDescription(__('Change the dates or the station.'));
     }
 
     private function column(ReportColumn $column, ReportContext $context): TextColumn
@@ -206,14 +210,20 @@ abstract class ReportPage extends Page implements HasTable
         }
 
         if (in_array('branch', $wanted, true)) {
-            $filters[] = SelectFilter::make('branch')->label(__('Branch'))
+            $filters[] = SelectFilter::make('branch')->label(__('Station'))
                 ->options(fn () => ServiceAction::branchOptions('reports.view'))
-                ->placeholder(__('All my branches'));
+                ->placeholder(__('All my stations'));
         }
 
         if (in_array('currency', $wanted, true)) {
             $filters[] = SelectFilter::make('currency')->label(__('Show amounts in'))
                 ->options(fn () => Currency::options())->default('USD')->selectablePlaceholder(false);
+        }
+
+        if (in_array('idle', $wanted, true)) {
+            $filters[] = SelectFilter::make('idle')->label(__('Not used for'))
+                ->options(collect(ReportContext::IDLE_DAYS)->mapWithKeys(fn (int $days) => [(string) $days => __(':count days', ['count' => $days])])->all())
+                ->default('90')->selectablePlaceholder(false);
         }
 
         if (in_array('group', $wanted, true) && $report->groups() !== []) {

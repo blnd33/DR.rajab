@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Users;
 
+use App\Enums\Role as RoleEnum;
 use App\Filament\Admin\Resources\Users\Pages\CreateUser;
 use App\Filament\Admin\Resources\Users\Pages\EditUser;
 use App\Filament\Admin\Resources\Users\Pages\EditUserPermissions;
@@ -15,6 +16,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class UserResource extends Resource
 {
@@ -39,6 +41,22 @@ class UserResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('Users');
+    }
+
+    /**
+     * Technicians have their own screen (Clinical → Technicians). With a branch chosen in the
+     * top bar, only that branch's accounts.
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        $branchId = User::focusedBranchId();
+
+        return parent::getEloquentQuery()
+            ->whereDoesntHave('roles', fn (Builder $r) => $r->where('name', RoleEnum::Technician->value))
+            // Branch chosen in the top bar: only the people who work there.
+            ->when($branchId !== null, fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('all_branches', true)
+                ->orWhere('primary_branch_id', $branchId)
+                ->orWhereHas('branches', fn (Builder $b) => $b->where('branches.id', $branchId))));
     }
 
     public static function getGloballySearchableAttributes(): array

@@ -104,6 +104,73 @@ php artisan orthotrack:create-admin rajab --name="Dr. Rajab"
 
 The reset asks you to type the site name (`test.example.com`) and then erases all data and uploaded files (photos, invoices, imports) and puts the base data back. It refuses on any site without `ORTHOTRACK_TEST_SITE=true` — the real site cannot be emptied with it.
 
+To empty only **Stock → Items list** (stations, logins, customers, suppliers, kits and money stay), use `php artisan orthotrack:clear-items` — `--dry-run` first shows what would go. See [HOSTINGER.md § 7](HOSTINGER.md#only-the-items-list).
+
+## Sample data from the supplier workbook (optional)
+
+To see the screens filled in without typing everything, load sample data from the supplier's own workbook (for example the Mikron trauma list). Copy the file to the server first (into `/tmp`, so the web user can read it), then:
+
+```bash
+cd /var/www/orthotrack-test
+sudo -u www-data php artisan orthotrack:sample-data /tmp/mikron.xlsx
+```
+
+It adds, in this order:
+
+1. exchange rates, if none are set (1 USD = 1,460 IQD, 1 EUR = 1.08 USD);
+2. five stations: **Duhok, Erbil, Sulaymaniyah** (Kurdistan Region) and **Baghdad, Basra** (Iraq), so the Home page shows these governorates green and the others red;
+3. every item of the workbook, through the normal supplier-catalog import (products, instruments, instrument sets, under Trauma);
+4. **60 products in stock** (`--products=` to change), spread over the stations, one lot each (`SMP-DHK-001` …), expiring in three years;
+5. **test prices**: those products in SKU order cost **1, 2, 3… USD** and sell for **cost + 20 %** (1.20, 2.40, 3.60…), and the stock carries the same cost.
+
+Running it again adds nothing twice (stations and products are matched by code; stock is only added while there is none). It refuses on any site without `ORTHOTRACK_TEST_SITE=true`. To start over, empty the site (section 4) and run it again.
+
+## Two companies: KurdishMedicus and Al-Fadhaa' Bureau
+
+One system, two companies of the same owner, **separate data**: each company has its own database —
+its own staff and logins, stations, stock, money, documents and settings — and its own session,
+cache, uploaded files and backups. KurdishMedicus is the main company: everyone signs in there.
+**Al-Fadhaa' Bureau has no login of its own** — KurdishMedicus' super admin opens it with the button
+next to the company name and is signed in there automatically (their account is copied into it);
+the button there goes back. Someone whose Al-Fadhaa' Bureau session ran out is sent back to
+KurdishMedicus' sign-in. The button is for Super Admin (permission `companies.switch`, which can be
+given to another role on purpose). KurdishMedicus uses `DB_DATABASE`; Al-Fadhaa' Bureau is switched
+on by giving it a database.
+
+Once, on the server:
+
+```bash
+sudo -u postgres psql -p 5434 -c "CREATE DATABASE orthotrack_alfadhaa OWNER orthotrack_testsite"
+echo "ORTHOTRACK_AL_FADHAA_DATABASE=orthotrack_alfadhaa" >> .env
+sudo -u www-data php artisan optimize
+sudo -u www-data env ORTHOTRACK_COMPANY=al_fadhaa php artisan orthotrack:setup-company
+```
+
+(`.env` must end with a line break before the `echo`, or the new line sticks to the last one.)
+
+`orthotrack:setup-company` creates the tables, the base data, the company name and its stations
+(**Baghdad, Karbala, Babil** — `config/orthotrack.php`, `companies.al_fadhaa.stations`).
+
+Its daily jobs need their own cron line (next to KurdishMedicus' line):
+
+```
+* * * * * cd /var/www/orthotrack-test && ORTHOTRACK_COMPANY=al_fadhaa php artisan schedule:run >> /dev/null 2>&1
+```
+
+Any command works in Al-Fadhaa' Bureau with `ORTHOTRACK_COMPANY=al_fadhaa` in front of it. After an
+update with new database changes, run `php artisan orthotrack:migrate-all` (both companies) instead of
+`php artisan migrate`.
+
+## Open without signing in (optional)
+
+For trying things out, the test site can open with no login page and no two-factor step: add to its `.env`
+
+```
+ORTHOTRACK_AUTO_LOGIN=true        # every visitor is the first super admin; or a username, e.g. staff.dhk
+```
+
+then `php artisan optimize:clear` (and `php artisan optimize` again on the server). Anyone who knows the address can then see and change everything, patients included. It only works together with `ORTHOTRACK_TEST_SITE=true`, so the real site always asks to sign in. To ask for sign-in again, remove the line (or set it to `false`) and clear the caches.
+
 ## 5. Going live
 
 Nothing moves from the test site to the real site: the real site also starts empty (`db:seed` in production adds base data only) and gets its own `orthotrack:create-admin`. When testing is finished the test site can stay for training, or be switched off:

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Specialty;
 use App\Models\Concerns\HasCleanTranslations;
 use App\Models\Concerns\TracksAuthor;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +17,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  *
  * @property int $id
  * @property ?int $parent_id
+ * @property ?Specialty $specialty
  * @property string $code
  * @property string $name
  * @property bool $is_active
@@ -29,13 +31,14 @@ class Category extends Model
     /** @var list<string> */
     public array $translatable = ['name'];
 
-    protected $fillable = ['parent_id', 'code', 'name', 'is_active', 'sort'];
+    protected $fillable = ['parent_id', 'specialty', 'code', 'name', 'is_active', 'sort'];
 
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
             'sort' => 'integer',
+            'specialty' => Specialty::class,
         ];
     }
 
@@ -73,6 +76,33 @@ class Category extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Category id → specialty: the category's own, else the nearest parent's (null when none
+     * up the tree has one). The same rule the reports use for a product's specialty.
+     *
+     * @return array<int, ?Specialty>
+     */
+    public static function specialtyMap(): array
+    {
+        $categories = static::query()->get(['id', 'parent_id', 'specialty'])->keyBy('id');
+        $map = [];
+
+        foreach ($categories as $id => $category) {
+            $seen = [];
+            $node = $category;
+
+            // Walk up until a specialty is found (guarding against a loop in bad data).
+            while ($node !== null && $node->specialty === null && $node->parent_id !== null && ! isset($seen[$node->id])) {
+                $seen[$node->id] = true;
+                $node = $categories->get($node->parent_id);
+            }
+
+            $map[$id] = $node?->specialty;
+        }
+
+        return $map;
     }
 
     /**

@@ -48,7 +48,7 @@ class ReceiveStock extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInboxArrowDown;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 200;
 
     /** @var array<string, mixed>|null */
     public ?array $data = [];
@@ -102,7 +102,7 @@ class ReceiveStock extends Page
                     ->columns(['default' => 1, 'md' => 3])
                     ->schema([
                         Select::make('branch_id')
-                            ->label(__('Branch'))
+                            ->label(__('Station'))
                             ->options(fn () => $this->branchOptions())
                             ->required()
                             ->live()
