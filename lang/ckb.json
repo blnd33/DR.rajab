@@ -3010,5 +3010,17 @@
     "Without company": "بێ کۆمپانیا",
     "No company has items in this category yet.": "هێشتا هیچ کۆمپانیایەک کاڵای لەم پۆلەدا نییە.",
     "Every active item with its company, cost price, selling price and profit. Items without a selling price are listed too.": "هەموو کاڵایەکی چالاک لەگەڵ کۆمپانیاکەی، نرخی تێچوو، نرخی فرۆشتن و قازانج. ئەو کاڵایانەش کە نرخی فرۆشتنیان نییە لیست دەکرێن.",
-    ":count with a price": ":count نرخیان هەیە"
+    ":count with a price": ":count نرخیان هەیە",
+    "Works in": "کار دەکات لە",
+    "Part of company": "بەشێکە لە کۆمپانیای",
+    "The Items list shows the company under these specialties.": "لیستی کاڵاکان کۆمپانیاکە لەژێر ئەم پسپۆڕییانەدا نیشان دەدات.",
+    "E.g. LimaCorporate is part of ENOVIS: the Items list shows it inside ENOVIS.": "بۆ نموونە LimaCorporate بەشێکە لە ENOVIS: لیستی کاڵاکان لەناو ENOVIS نیشانی دەدات.",
+    "None": "هیچ",
+    "All items": "هەموو کاڵاکان",
+    "No items for this company yet. Import its workbook in Stock → Excel imports (Supplier catalog).": "هێشتا هیچ کاڵایەک بۆ ئەم کۆمپانیایە نییە. فایلەکەی لە کۆگا ← هاوردەی Excel (کەتەلۆگی دابینکەر) هاوردە بکە.",
+    "No company in this specialty yet. Add one in Catalog → Brands and choose where it works.": "هێشتا هیچ کۆمپانیایەک لەم پسپۆڕییەدا نییە. یەکێک زیاد بکە لە کەتەلۆگ ← براندەکان و دیاری بکە لە کوێ کار دەکات.",
+    "Section": "بەش",
+    "No implants here yet": "هێشتا هیچ ئیمپلانتێک لێرە نییە",
+    "No instrument sets here yet": "هێشتا هیچ سێتی ئامێرێک لێرە نییە",
+    ":count instrument set|:count instrument sets": ":count سێتی ئامێر|:count سێتی ئامێر"
 }

@@ -2,6 +2,14 @@
 
 All notable changes per build phase.
 
+## [Client updates — Items list like the workbooks] — 2026-12-04
+
+### Changed
+- **Stock → Items list** opens on **Arthroplasty, Trauma, Spine, Sport medicine** (and **All items**, the full table as before). A specialty shows its **companies** in the client's order — Arthroplasty: **ENOVIS** (with **LimaCorporate, Mathys, Empowr, DonJoy** inside it), **Ortonom**, **Covision**; Trauma: **Mikron**. A company shows **Hip / Knee / Shoulder** (Trauma for Mikron); an area shows **Implants** and **Instruments**; Implants lists that area's items (section, size, usage, price; opens the item), Instruments lists its **instrument sets** with how many instruments each has (opens the set and its instruments). Breadcrumbs at every step (`ItemsBrowserPage`, `/admin/items?specialty=…&company=…&area=…&kind=implants|instruments`).
+- **Catalog → Brands**: a company can be **part of** another (LimaCorporate in ENOVIS), says which specialties it **works in**, and has an **order**. New companies for Spine and Sport medicine are added here. "Lima (Enovis)" is renamed **LimaCorporate**.
+- **Instrument sets** know their area (Hip, Knee, Shoulder, Trauma) and company; the import fills them, the sets already in the system are filled by the migration.
+- **Tests**: the browsing at each step, wrong steps, All items.
+
 ## [Client updates — import the supplier workbooks from the command line] — 2026-12-04
 
 ### Added

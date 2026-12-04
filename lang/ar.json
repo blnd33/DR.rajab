@@ -3010,5 +3010,17 @@
     "Without company": "بدون شركة",
     "No company has items in this category yet.": "لا توجد شركة لها أصناف في هذه الفئة بعد.",
     "Every active item with its company, cost price, selling price and profit. Items without a selling price are listed too.": "كل صنف فعّال مع شركته وسعر التكلفة وسعر البيع والربح. تظهر أيضاً الأصناف التي ليس لها سعر بيع.",
-    ":count with a price": ":count لها سعر"
+    ":count with a price": ":count لها سعر",
+    "Works in": "يعمل في",
+    "Part of company": "جزء من شركة",
+    "The Items list shows the company under these specialties.": "تعرض قائمة الأصناف الشركة ضمن هذه الاختصاصات.",
+    "E.g. LimaCorporate is part of ENOVIS: the Items list shows it inside ENOVIS.": "مثلاً LimaCorporate جزء من ENOVIS: تعرضها قائمة الأصناف داخل ENOVIS.",
+    "None": "لا شيء",
+    "All items": "كل الأصناف",
+    "No items for this company yet. Import its workbook in Stock → Excel imports (Supplier catalog).": "لا أصناف لهذه الشركة بعد. استورد ملفها من المخزون ← استيراد Excel (كتالوج المورّد).",
+    "No company in this specialty yet. Add one in Catalog → Brands and choose where it works.": "لا شركة في هذا الاختصاص بعد. أضف واحدة من الكتالوج ← العلامات التجارية واختر أين تعمل.",
+    "Section": "القسم",
+    "No implants here yet": "لا غرسات هنا بعد",
+    "No instrument sets here yet": "لا أطقم أدوات هنا بعد",
+    ":count instrument set|:count instrument sets": ":count أطقم أدوات|:count طقم أدوات|:count أطقم أدوات|:count أطقم أدوات|:count طقم أدوات|:count طقم أدوات"
 }

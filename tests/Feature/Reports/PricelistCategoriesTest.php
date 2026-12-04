@@ -24,7 +24,7 @@ beforeEach(function () {
     $plates = Category::query()->create(['code' => 'PLATES', 'parent_id' => $trauma->id, 'name' => ['en' => 'Plates'], 'is_active' => true]);
     $knees = Category::query()->create(['code' => 'KNEES', 'name' => ['en' => 'Knees'], 'specialty' => Specialty::Arthroplasty, 'is_active' => true]);
 
-    $this->mikron = Brand::query()->create(['name' => 'Mikron', 'is_active' => true]);
+    $this->mikron = Brand::query()->firstOrCreate(['name' => 'Mikron'], ['is_active' => true]);
     $this->lima = Brand::query()->create(['name' => 'Lima', 'is_active' => true]);
 
     $price = ['purchase_price' => '10', 'purchase_currency' => 'USD', 'selling_price' => '12', 'selling_currency' => 'USD'];

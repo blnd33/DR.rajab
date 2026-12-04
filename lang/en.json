@@ -2810,5 +2810,17 @@
     "Without company": "Without company",
     "No company has items in this category yet.": "No company has items in this category yet.",
     "Every active item with its company, cost price, selling price and profit. Items without a selling price are listed too.": "Every active item with its company, cost price, selling price and profit. Items without a selling price are listed too.",
-    ":count with a price": ":count with a price"
+    ":count with a price": ":count with a price",
+    "Works in": "Works in",
+    "Part of company": "Part of company",
+    "The Items list shows the company under these specialties.": "The Items list shows the company under these specialties.",
+    "E.g. LimaCorporate is part of ENOVIS: the Items list shows it inside ENOVIS.": "E.g. LimaCorporate is part of ENOVIS: the Items list shows it inside ENOVIS.",
+    "None": "None",
+    "All items": "All items",
+    "No items for this company yet. Import its workbook in Stock → Excel imports (Supplier catalog).": "No items for this company yet. Import its workbook in Stock → Excel imports (Supplier catalog).",
+    "No company in this specialty yet. Add one in Catalog → Brands and choose where it works.": "No company in this specialty yet. Add one in Catalog → Brands and choose where it works.",
+    "Section": "Section",
+    "No implants here yet": "No implants here yet",
+    "No instrument sets here yet": "No instrument sets here yet",
+    ":count instrument set|:count instrument sets": ":count instrument set|:count instrument sets"
 }

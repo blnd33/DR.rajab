@@ -286,6 +286,7 @@ class MikronWorkbookReader
             'code' => $code,
             'name' => $name,
             'area' => self::AREA,
+            'brand' => self::BRAND,
             'family' => null,
             'usage' => null,
             'usage_from_details' => false,

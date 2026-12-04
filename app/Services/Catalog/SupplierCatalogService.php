@@ -4,6 +4,7 @@ namespace App\Services\Catalog;
 
 use App\Enums\Specialty;
 use App\Enums\UsageLevel;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\InstrumentType;
 use App\Models\KitTemplateItem;
@@ -70,9 +71,9 @@ class SupplierCatalogService
      *
      * @param  list<array{code: string, name: string, qty: int, required: bool}>  $items
      */
-    public function syncKitType(string $code, string $name, ?string $description, ?UsageLevel $usage, array $items): KitType
+    public function syncKitType(string $code, string $name, ?string $description, ?UsageLevel $usage, array $items, ?Category $area = null, ?Brand $brand = null): KitType
     {
-        return DB::transaction(function () use ($code, $name, $description, $usage, $items) {
+        return DB::transaction(function () use ($code, $name, $description, $usage, $items, $area, $brand) {
             $kitType = KitType::query()->lockForUpdate()->where('code', mb_strtoupper($code))->first() ?? new KitType(['code' => $code]);
             $kitType->setTranslation('name', 'en', mb_substr($name, 0, 191));
 
@@ -81,6 +82,9 @@ class SupplierCatalogService
             }
 
             $kitType->usage_level = $usage;
+            // Its area (Hip, Knee, Shoulder, Trauma) and company, for Items list → … → Instruments.
+            $kitType->category_id = $area === null ? $kitType->category_id : $area->id;
+            $kitType->brand_id = $brand === null ? $kitType->brand_id : $brand->id;
             // Every set stays usable ("Not used" ones sort last); a hand-archived set stays archived.
             if (! $kitType->exists) {
                 $kitType->is_active = true;

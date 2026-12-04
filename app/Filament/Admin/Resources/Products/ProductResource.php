@@ -34,8 +34,11 @@ class ProductResource extends Resource
 
     public static function getNavigationLabel(): string
     {
-        return __('Items list');
+        return __('All items');
     }
+
+    // Stock → Items list is the browser (ItemsBrowserPage); the full table is its "All items" window.
+    protected static bool $shouldRegisterNavigation = false;
 
     public static function getModelLabel(): string
     {

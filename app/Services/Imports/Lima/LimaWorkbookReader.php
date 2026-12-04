@@ -19,6 +19,9 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  */
 class LimaWorkbookReader
 {
+    /** The company of the Lima (Enovis) workbook, by the doctor's name (Items list → ENOVIS → LimaCorporate). */
+    public const BRAND = 'LimaCorporate';
+
     /** Two descriptions of one code sharing fewer item words than this are different items. */
     private const SAME_ITEM_SIMILARITY = 0.5;
 
@@ -155,7 +158,7 @@ class LimaWorkbookReader
                 'section' => $section,
                 'usage' => $usage?->value,
                 'size' => $this->size($text),
-                'brand' => preg_match('/\bSYMBOL\b/i', $text) ? 'Dedienne Santé' : 'Lima (Enovis)',
+                'brand' => preg_match('/\bSYMBOL\b/i', $text) ? 'Dedienne Santé' : self::BRAND,
                 'gtin' => preg_match('/^\d{13}$/', $code) ? $code : null,
                 'sheet' => $sheet->getTitle(),
                 'row' => $r,
@@ -261,6 +264,7 @@ class LimaWorkbookReader
                 'code' => $code,
                 'name' => $name,
                 'area' => $area,
+                'brand' => self::BRAND,
                 'family' => $family,
                 'usage' => $usage?->value,
                 'usage_from_details' => $fromDetails,
