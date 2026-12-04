@@ -205,7 +205,7 @@ class ItemsBrowserPage extends Page implements HasTable
             ->groups([
                 Group::make('category_id')
                     ->label(__('Section'))
-                    ->getTitleFromRecordUsing(fn (Product $record) => (string) ($record->category?->name ?? __('No category')))
+                    ->getTitleFromRecordUsing(fn (Product $record) => (string) $record->category?->name)
                     ->orderQueryUsing(fn (Builder $query, string $direction) => $query->orderByRaw(Category::treeOrderSql('products.category_id').' '.($direction === 'desc' ? 'desc' : 'asc')))
                     ->collapsible(),
             ])
