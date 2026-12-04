@@ -14,6 +14,7 @@ use App\Models\Branch;
 use App\Models\DataImport;
 use App\Models\DataImportRow;
 use App\Models\User;
+use App\Services\Catalog\CatalogStructure;
 use App\Services\Imports\Contracts\ReadsWorkbook;
 use App\Services\Imports\Contracts\RowHandler;
 use App\Services\Imports\Handlers\MinStockRowHandler;
@@ -271,6 +272,11 @@ class ImportPipeline
                 'new_count' => $import->rows()->where('action', ImportRowAction::Create)->whereNotNull('applied_at')->count(),
                 'updated_count' => $import->rows()->where('action', ImportRowAction::Update)->whereNotNull('applied_at')->count(),
             ])->save();
+
+            // A supplier's workbook: its items into the doctor's groups (Items list, CatalogStructure).
+            if ($import->type === ImportType::SupplierCatalog) {
+                app(CatalogStructure::class)->apply();
+            }
         } catch (Throwable $e) {
             report($e);
             $import->forceFill(['status' => ImportStatus::Failed, 'failure_message' => __('The import stopped: :message', ['message' => Str::limit($e->getMessage(), 300)]), 'finished_at' => now()])->save();

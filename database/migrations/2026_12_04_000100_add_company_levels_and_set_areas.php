@@ -1,37 +1,47 @@
 <?php
 
-use App\Enums\Specialty;
+use App\Services\Catalog\CatalogStructure;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Items List by company, the doctor's way: Arthroplasty → ENOVIS (LimaCorporate, Mathys, Empowr,
- * DonJoy) / Ortonom / Covision → Hip / Knee / Shoulder → Implants / Instruments.
- *  - brands (the companies) get a parent company and the specialties they work in;
- *  - instrument sets (kit_types) get their area (Hip, Knee, Shoulder, Trauma) and company.
+ * Items List by company, the doctor's way:
+ *  - Arthroplasty → ENOVIS (LimaCorporate, Mathys, Empowr, DonJoy) / Ortonom / Covision → Hip / Knee /
+ *    Shoulder → Implants / Instruments;
+ *  - Trauma → Mikron / Covision (Ortopro, Tipsan) / MediMetal / Orthomedical / Sharma → Plates / Nails /
+ *    Cannulated Screws (with their subgroups) / Instrument Sets;
+ *  - Spine → Mikron / Sharma; Sport Medicine → Aleda / Doratek / Sharma.
+ *
+ * brands (the companies) get a parent company, whether they open on the companies inside them, the
+ * specialties they work in with their order there (brand_specialties), and the groups they sell
+ * (brand_category). Instrument sets (kit_types) get their area and company. Then the doctor's list is
+ * written in (CatalogStructure): companies, Trauma's groups, and Mikron's items moved into them.
  */
 return new class extends Migration
 {
-    /** The doctor's list: name => [specialties, parent, order]. */
-    private const COMPANIES = [
-        'ENOVIS' => [['arthroplasty'], null, 1],
-        'LimaCorporate' => [['arthroplasty'], 'ENOVIS', 1],
-        'Mathys' => [['arthroplasty'], 'ENOVIS', 2],
-        'Empowr' => [['arthroplasty'], 'ENOVIS', 3],
-        'DonJoy' => [['arthroplasty'], 'ENOVIS', 4],
-        'Ortonom' => [['arthroplasty'], null, 2],
-        'Covision' => [['arthroplasty'], null, 3],
-        'Mikron' => [['trauma'], null, 1],
-    ];
-
     public function up(): void
     {
         Schema::table('brands', function (Blueprint $table) {
             $table->foreignId('parent_id')->nullable()->after('id')->constrained('brands');
-            $table->jsonb('specialties')->nullable()->after('country');
-            $table->unsignedSmallInteger('sort')->default(0)->after('specialties');
+            // ENOVIS: its companies are windows of their own. Covision: Ortopro and Tipsan are shown with it.
+            $table->boolean('shows_companies')->default(false)->after('country');
+        });
+
+        Schema::create('brand_specialties', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('brand_id')->constrained('brands')->cascadeOnDelete();
+            $table->string('specialty', 32);
+            $table->unsignedSmallInteger('sort')->default(0);
+            $table->timestamps();
+            $table->unique(['brand_id', 'specialty']);
+        });
+
+        Schema::create('brand_category', function (Blueprint $table) {
+            $table->foreignId('brand_id')->constrained('brands')->cascadeOnDelete();
+            $table->foreignId('category_id')->constrained('categories')->cascadeOnDelete();
+            $table->primary(['brand_id', 'category_id']);
         });
 
         Schema::table('kit_types', function (Blueprint $table) {
@@ -39,33 +49,10 @@ return new class extends Migration
             $table->foreignId('brand_id')->nullable()->after('category_id')->constrained('brands');
         });
 
-        $now = now();
-
         // The Lima workbook's company, by the doctor's name.
         if (! DB::table('brands')->where('name', 'LimaCorporate')->exists()) {
-            DB::table('brands')->where('name', 'Lima (Enovis)')->update(['name' => 'LimaCorporate', 'updated_at' => $now]);
+            DB::table('brands')->where('name', 'Lima (Enovis)')->update(['name' => 'LimaCorporate', 'updated_at' => now()]);
         }
-
-        foreach (self::COMPANIES as $name => [$specialties, $parent, $sort]) {
-            $values = [
-                'specialties' => json_encode($specialties),
-                'parent_id' => $parent === null ? null : DB::table('brands')->where('name', $parent)->value('id'),
-                'sort' => $sort,
-                'updated_at' => $now,
-            ];
-
-            DB::table('brands')->where('name', $name)->exists()
-                ? DB::table('brands')->where('name', $name)->update($values)
-                : DB::table('brands')->insert($values + ['name' => $name, 'is_active' => true, 'created_at' => $now]);
-        }
-
-        // Other companies of the Lima workbook (e.g. Dedienne Santé) are arthroplasty too.
-        DB::table('brands')->whereNull('specialties')->whereIn('id', function ($q) {
-            $q->select('brand_id')->from('products')->whereNotNull('brand_id')
-                ->whereIn('category_id', function ($c) {
-                    $c->select('id')->from('categories')->whereIn('parent_id', DB::table('categories')->whereIn('code', ['HIP', 'KNEE', 'SHOULDER'])->select('id'));
-                });
-        })->update(['specialties' => json_encode([Specialty::Arthroplasty->value]), 'sort' => 9]);
 
         // Sets already imported: their area is the start of their description ("Hip · …").
         $areas = DB::table('categories')->whereNull('parent_id')->whereIn('code', ['HIP', 'KNEE', 'SHOULDER', 'TRAUMA'])->pluck('id', 'code');
@@ -83,6 +70,8 @@ return new class extends Migration
                 ]);
             }
         }
+
+        app(CatalogStructure::class)->apply();
     }
 
     public function down(): void
@@ -92,9 +81,12 @@ return new class extends Migration
             $table->dropConstrainedForeignId('category_id');
         });
 
+        Schema::dropIfExists('brand_category');
+        Schema::dropIfExists('brand_specialties');
+
         Schema::table('brands', function (Blueprint $table) {
             $table->dropConstrainedForeignId('parent_id');
-            $table->dropColumn(['specialties', 'sort']);
+            $table->dropColumn('shows_companies');
         });
     }
 };

@@ -14,13 +14,20 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Writes what a supplier catalog brings besides products: the area → section categories,
+ * Writes what a supplier catalog brings besides products: the area → section categories
+ * (Hip → Femoral Stems; Plates → Cranial Plates, see CatalogStructure),
  * instrument types, and instrument sets (kit types) with their expected contents.
  */
 class SupplierCatalogService
 {
     /** Area codes of the workbook → English name (translated through the language files). */
-    public const AREAS = ['HIP' => 'Hip', 'KNEE' => 'Knee', 'SHOULDER' => 'Shoulder', 'TRAUMA' => 'Trauma'];
+    public const AREAS = [
+        'HIP' => 'Hip', 'KNEE' => 'Knee', 'SHOULDER' => 'Shoulder',
+        'TRAUMA' => 'Trauma', 'PLATES' => 'Plates', 'NAILS' => 'Nails', 'CANNULATED-SCREWS' => 'Cannulated Screws',
+    ];
+
+    /** Lima's areas are arthroplasty; everything else here (the Mikron workbook) is trauma. */
+    public const ARTHROPLASTY = ['HIP', 'KNEE', 'SHOULDER'];
 
     /**
      * "Hip → Acetabular Cups": the area category, and under it the section (both created
@@ -31,8 +38,7 @@ class SupplierCatalogService
         $parent = Category::query()->where('code', $area)->first()
             ?? Category::query()->create([
                 'code' => $area,
-                // Lima (hip, knee, shoulder) is arthroplasty; the Mikron workbook is trauma.
-                'specialty' => $area === 'TRAUMA' ? Specialty::Trauma : Specialty::Arthroplasty,
+                'specialty' => in_array($area, self::ARTHROPLASTY, true) ? Specialty::Arthroplasty : Specialty::Trauma,
                 'name' => $this->allLocales(self::AREAS[$area] ?? Str::title($area)),
                 'is_active' => true,
                 'sort' => array_search($area, array_keys(self::AREAS), true) ?: 0,

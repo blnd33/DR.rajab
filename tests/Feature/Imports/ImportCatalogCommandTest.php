@@ -73,8 +73,8 @@ it('imports a supplier workbook from the command line, under its category', func
         ->assertSuccessful();
 
     $plate = Product::query()->where('sku', 'MX1051011545')->firstOrFail();
-    expect($plate->category->parent->code)->toBe('TRAUMA')
-        ->and(Category::query()->where('code', 'TRAUMA')->value('specialty'))->toBe(Specialty::Trauma)
+    expect($plate->category->parent->code)->toBe('PLATES')
+        ->and(Category::query()->where('code', 'PLATES')->value('specialty'))->toBe(Specialty::Trauma)
         ->and(Product::query()->whereIn('sku', ['MX1051011545', 'MX1011313509'])->count())->toBe(2);
 
     // Again: nothing new, nothing doubled.

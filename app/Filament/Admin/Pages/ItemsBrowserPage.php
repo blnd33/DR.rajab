@@ -28,11 +28,16 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Url;
 
 /**
- * Stock → Items list, the way the doctor's workbooks are laid out:
- * specialty (Arthroplasty, Trauma, Spine, Sport medicine) → company (ENOVIS, Ortonom, Covision; the
- * companies inside ENOVIS: LimaCorporate, Mathys, Empowr, DonJoy) → area (Hip, Knee, Shoulder;
- * Trauma) → Implants / Instruments → the list. Windows with counts at each step; "All items" keeps
- * the full table (Items list → All items).
+ * Stock → Items list, the way the doctor's workbooks are laid out (CatalogStructure):
+ *
+ *  Arthroplasty → ENOVIS (LimaCorporate, Mathys, Empowr, DonJoy) / Ortonom / Covision
+ *               → Hip / Knee / Shoulder → Implants / Instruments → the list
+ *  Trauma (and Spine, Sport medicine) → Mikron / Covision / Ortopro / Tipsan / …
+ *               → Plates / Nails / Cannulated Screws / Instrument Sets → Cranial Plates, PFNA… → the list
+ *
+ * A company that opens on its companies (ENOVIS) shows them as windows; otherwise the companies
+ * inside it are shown with it ("Covision / Ortopro / Tipsan"). A company's groups: those it sells
+ * (Catalog → Brands) and those it has items in. "All items" keeps the full table.
  */
 class ItemsBrowserPage extends Page implements HasTable
 {
@@ -50,8 +55,13 @@ class ItemsBrowserPage extends Page implements HasTable
     #[Url]
     public ?int $company = null;
 
+    /** A top-level group: Hip, Plates… */
     #[Url]
     public ?int $area = null;
+
+    /** A subgroup (Trauma): Cranial Plates, PFNA… */
+    #[Url]
+    public ?int $group = null;
 
     /** implants | instruments */
     #[Url]
@@ -59,6 +69,8 @@ class ItemsBrowserPage extends Page implements HasTable
 
     /** @var array<int, ?Specialty>|null */
     private ?array $specialtyMap = null;
+
+    private ?Brand $companyModel = null;
 
     public static function getSlug(?Panel $panel = null): string
     {
@@ -87,6 +99,7 @@ class ItemsBrowserPage extends Page implements HasTable
         abort_if($this->specialty !== '' && Specialty::tryFrom($this->specialty) === null, 404);
         abort_if($this->company !== null && $this->companyModel() === null, 404);
         abort_if($this->area !== null && $this->areaModel() === null, 404);
+        abort_if($this->group !== null && $this->groupModel() === null, 404);
         abort_unless(in_array($this->kind, ['', 'implants', 'instruments'], true), 404);
     }
 
@@ -94,16 +107,17 @@ class ItemsBrowserPage extends Page implements HasTable
     {
         return match (true) {
             $this->kind === 'implants' => __('Implants'),
-            $this->kind === 'instruments' => __('Instruments'),
+            $this->kind === 'instruments' => $this->area === null ? __('Instrument Sets') : __('Instruments'),
+            $this->group !== null => (string) $this->groupModel()?->name,
             $this->area !== null => (string) $this->areaModel()?->name,
-            $this->company !== null => (string) $this->companyModel()?->name,
+            $this->company !== null => $this->companyLabel($this->companyModel()),
             $this->specialty !== '' => Specialty::from($this->specialty)->getLabel(),
             default => __('Items list'),
         };
     }
 
     /**
-     * Items list › Arthroplasty › ENOVIS › LimaCorporate › Hip › Implants
+     * Items list › Trauma › Covision / Ortopro / Tipsan › Nails › PFNA
      *
      * @return array<string, string>
      */
@@ -115,19 +129,23 @@ class ItemsBrowserPage extends Page implements HasTable
             return $crumbs;
         }
 
-        $crumbs[static::getUrl(['specialty' => $this->specialty])] = Specialty::from($this->specialty)->getLabel();
+        $crumbs[$this->url([])] = Specialty::from($this->specialty)->getLabel();
         $company = $this->companyModel();
 
-        if ($company?->parent !== null) {
+        if ($company?->parent !== null && $company->parent->shows_companies) {
             $crumbs[$this->url(['company' => $company->parent->id])] = (string) $company->parent->name;
         }
 
         if ($company !== null) {
-            $crumbs[$this->url(['company' => $company->id])] = (string) $company->name;
+            $crumbs[$this->url(['company' => $company->id])] = $this->companyLabel($company);
         }
 
         if ($this->area !== null) {
             $crumbs[$this->url(['company' => $this->company, 'area' => $this->area])] = (string) $this->areaModel()?->name;
+        }
+
+        if ($this->group !== null) {
+            $crumbs[$this->url(['company' => $this->company, 'area' => $this->area, 'group' => $this->group])] = (string) $this->groupModel()?->name;
         }
 
         if ($this->kind !== '') {
@@ -144,10 +162,14 @@ class ItemsBrowserPage extends Page implements HasTable
      */
     public function windows(): array
     {
+        $company = $this->companyModel();
+
         return match (true) {
-            $this->kind !== '' => [],
-            $this->area !== null => $this->kinds(),
-            $this->company !== null => $this->companyModel()?->children->isNotEmpty() ? $this->companies($this->companyModel()->children) : $this->areas(),
+            $this->showsList() => [],
+            $this->area !== null => $this->byArea() ? $this->kinds() : $this->subgroups(),
+            $company !== null => $company->shows_companies && $this->companiesInside($company)->isNotEmpty()
+                ? $this->companies($this->companiesInside($company))
+                : $this->areas(),
             $this->specialty !== '' => $this->companies($this->topCompanies()),
             default => $this->specialties(),
         };
@@ -155,13 +177,13 @@ class ItemsBrowserPage extends Page implements HasTable
 
     public function showsList(): bool
     {
-        return $this->kind !== '';
+        return $this->kind !== '' || $this->group !== null;
     }
 
     public function emptyMessage(): string
     {
         return $this->company !== null
-            ? __('No items for this company yet. Import its workbook in Stock → Excel imports (Supplier catalog).')
+            ? __('No items for this company yet. Import its workbook in Stock → Excel imports (Supplier catalog), or choose the groups it sells in Catalog → Brands.')
             : __('No company in this specialty yet. Add one in Catalog → Brands and choose where it works.');
     }
 
@@ -175,7 +197,7 @@ class ItemsBrowserPage extends Page implements HasTable
         return $table
             ->query(fn () => Product::query()
                 ->whereIn('brand_id', $this->companyIds())
-                ->whereIn('category_id', $this->areaCategoryIds())
+                ->whereIn('category_id', $this->descendants($this->group ?? (int) $this->area))
                 ->with('category'))
             ->defaultSort('sku')
             ->columns([
@@ -190,7 +212,7 @@ class ItemsBrowserPage extends Page implements HasTable
             ])
             ->filters([
                 SelectFilter::make('category_id')->label(__('Section'))
-                    ->options(fn () => Category::query()->whereIn('id', $this->areaCategoryIds())->orderBy('sort')->get()->mapWithKeys(fn (Category $c) => [$c->id => (string) $c->name])->all()),
+                    ->options(fn () => Category::query()->whereIn('id', $this->descendants($this->group ?? (int) $this->area))->orderBy('sort')->get()->mapWithKeys(fn (Category $c) => [$c->id => (string) $c->name])->all()),
             ])
             ->recordUrl(fn (Product $record) => ProductResource::getUrl('edit', ['record' => $record]))
             ->emptyStateHeading(__('No implants here yet'));
@@ -199,14 +221,13 @@ class ItemsBrowserPage extends Page implements HasTable
     private function setsTable(Table $table): Table
     {
         return $table
-            ->query(fn () => KitType::query()
-                ->whereIn('brand_id', $this->companyIds())
-                ->where('category_id', $this->area)
+            ->query(fn () => $this->setsQuery()
                 ->withCount(['templateItems as instruments_count' => fn (Builder $q) => $q->where('item_kind', KitItemKind::Instrument)]))
             ->defaultSort('code')
             ->columns([
                 TextColumn::make('code')->label(__('Code'))->fontFamily('mono')->searchable()->sortable()->extraAttributes(['dir' => 'ltr']),
                 TextColumn::make('name')->label(__('Instrument set'))->searchable()->wrap(),
+                TextColumn::make('category.name')->label(__('Group'))->placeholder('—')->visible($this->area === null),
                 TextColumn::make('instruments_count')->label(__('Instruments'))->alignEnd()->formatStateUsing(fn ($state) => Display::number($state)),
                 TextColumn::make('usage_level')->label(__('Usage'))->badge()->placeholder('—'),
             ])
@@ -215,6 +236,18 @@ class ItemsBrowserPage extends Page implements HasTable
             ])
             ->recordUrl(fn (KitType $record) => KitTypeResource::getUrl('edit', ['record' => $record]))
             ->emptyStateHeading(__('No instrument sets here yet'));
+    }
+
+    /**
+     * The company's sets: of the area (Hip), or of the whole specialty (Trauma → Instrument Sets).
+     *
+     * @return Builder<KitType>
+     */
+    private function setsQuery(): Builder
+    {
+        return KitType::query()->with('category')
+            ->whereIn('brand_id', $this->companyIds())
+            ->whereIn('category_id', $this->area !== null ? [$this->area] : $this->categoriesOf(Specialty::from($this->specialty)));
     }
 
     /**
@@ -254,52 +287,103 @@ class ItemsBrowserPage extends Page implements HasTable
         $categories = $this->categoriesOf(Specialty::from($this->specialty));
 
         return $companies->map(fn (Brand $brand) => [
-            'label' => (string) $brand->name,
+            'label' => $this->companyLabel($brand),
             'url' => $this->url(['company' => $brand->id]),
             'icon' => 'heroicon-o-building-office-2',
             'count' => Product::query()->whereIn('brand_id', $brand->withChildrenIds())->whereIn('category_id', $categories)->count(),
-            'note' => $brand->children->isNotEmpty() ? $brand->children->pluck('name')->implode(' · ') : null,
+            'note' => $brand->shows_companies ? $this->companiesInside($brand)->pluck('name')->implode(' · ') : null,
         ])->values()->all();
     }
 
     /**
-     * Hip / Knee / Shoulder (or Trauma): the areas of the specialty where the company has items or
-     * instrument sets.
+     * The company's top-level groups in this specialty: Hip / Knee / Shoulder, or Plates / Nails /
+     * Cannulated Screws (+ Instrument Sets). Those it sells, has items in or has sets in.
      *
      * @return list<array{label: string, url: string, icon: string, count: ?int, note: ?string}>
      */
     private function areas(): array
     {
         $ids = $this->companyIds();
+        $sold = $this->soldCategoryIds();
 
-        return Category::query()->whereNull('parent_id')->where('specialty', $this->specialty)->orderBy('sort')->get()
-            ->map(function (Category $area) use ($ids) {
-                $implants = Product::query()->whereIn('brand_id', $ids)->whereIn('category_id', $this->descendants($area->id))->count();
+        $windows = Category::query()->whereNull('parent_id')->where('specialty', $this->specialty)->where('is_active', true)->orderBy('sort')->get()
+            ->map(function (Category $area) use ($ids, $sold) {
+                $tree = $this->descendants($area->id);
+                $implants = Product::query()->whereIn('brand_id', $ids)->whereIn('category_id', $tree)->count();
                 $sets = KitType::query()->whereIn('brand_id', $ids)->where('category_id', $area->id)->count();
 
-                return $implants + $sets === 0 ? null : [
+                if ($implants + $sets === 0 && array_intersect($tree, $sold) === []) {
+                    return null;
+                }
+
+                $hasSubgroups = Category::query()->where('parent_id', $area->id)->exists();
+
+                return [
                     'label' => (string) $area->name,
-                    'url' => $this->url(['company' => $this->company, 'area' => $area->id]),
+                    'url' => $this->url(['company' => $this->company, 'area' => $area->id] + ($this->byArea() || $hasSubgroups ? [] : ['kind' => 'implants'])),
                     'icon' => $this->areaIcon($area),
                     'count' => $implants,
+                    'note' => $this->byArea() ? trans_choice(':count instrument set|:count instrument sets', $sets, ['count' => Display::number($sets)]) : null,
+                ];
+            })->filter()->values()->all();
+
+        if (! $this->byArea()) {
+            $sets = $this->setsQuery()->count();
+
+            if ($sets > 0 || $windows !== []) {
+                $windows[] = [
+                    'label' => __('Instrument Sets'),
+                    'url' => $this->url(['company' => $this->company, 'kind' => 'instruments']),
+                    'icon' => 'heroicon-o-wrench-screwdriver',
+                    'count' => null,
                     'note' => trans_choice(':count instrument set|:count instrument sets', $sets, ['count' => Display::number($sets)]),
+                ];
+            }
+        }
+
+        return $windows;
+    }
+
+    /**
+     * Trauma → Plates: Cranial Plates, Mini Plates… (those it sells or has items in).
+     *
+     * @return list<array{label: string, url: string, icon: string, count: ?int, note: ?string}>
+     */
+    private function subgroups(): array
+    {
+        $ids = $this->companyIds();
+        $sold = $this->soldCategoryIds();
+
+        return Category::query()->where('parent_id', $this->area)->where('is_active', true)->orderBy('sort')->get()
+            ->map(function (Category $group) use ($ids, $sold) {
+                $tree = $this->descendants($group->id);
+                $count = Product::query()->whereIn('brand_id', $ids)->whereIn('category_id', $tree)->count();
+
+                return $count === 0 && array_intersect($tree, $sold) === [] ? null : [
+                    'label' => (string) $group->name,
+                    'url' => $this->url(['company' => $this->company, 'area' => $this->area, 'group' => $group->id]),
+                    'icon' => $this->areaIcon($this->areaModel()),
+                    'count' => $count,
+                    'note' => null,
                 ];
             })->filter()->values()->all();
     }
 
     /**
+     * Arthroplasty → Hip: Implants / Instruments.
+     *
      * @return list<array{label: string, url: string, icon: string, count: ?int, note: ?string}>
      */
     private function kinds(): array
     {
-        $ids = $this->companyIds();
+        $sets = $this->setsQuery()->count();
 
         return [
             [
                 'label' => __('Implants'),
                 'url' => $this->url(['company' => $this->company, 'area' => $this->area, 'kind' => 'implants']),
                 'icon' => $this->areaIcon($this->areaModel()),
-                'count' => Product::query()->whereIn('brand_id', $ids)->whereIn('category_id', $this->areaCategoryIds())->count(),
+                'count' => Product::query()->whereIn('brand_id', $this->companyIds())->whereIn('category_id', $this->descendants((int) $this->area))->count(),
                 'note' => null,
             ],
             [
@@ -307,13 +391,23 @@ class ItemsBrowserPage extends Page implements HasTable
                 'url' => $this->url(['company' => $this->company, 'area' => $this->area, 'kind' => 'instruments']),
                 'icon' => 'heroicon-o-wrench-screwdriver',
                 'count' => null,
-                'note' => trans_choice(':count instrument set|:count instrument sets', $sets = KitType::query()->whereIn('brand_id', $ids)->where('category_id', $this->area)->count(), ['count' => Display::number($sets)]),
+                'note' => trans_choice(':count instrument set|:count instrument sets', $sets, ['count' => Display::number($sets)]),
             ],
         ];
     }
 
     /**
-     * The companies of the specialty: those working in it, and any with items in it.
+     * Arthroplasty goes Hip → Implants / Instruments; the others go Plates → Cranial Plates, with
+     * the instrument sets as a window of their own.
+     */
+    private function byArea(): bool
+    {
+        return $this->specialty === Specialty::Arthroplasty->value;
+    }
+
+    /**
+     * The companies of the specialty, in the doctor's order: those working in it, then any other
+     * with items in it.
      *
      * @return Collection<int, Brand>
      */
@@ -322,16 +416,54 @@ class ItemsBrowserPage extends Page implements HasTable
         $specialty = Specialty::from($this->specialty);
         $withItems = Product::query()->whereIn('category_id', $this->categoriesOf($specialty))->whereNotNull('brand_id')->distinct()->pluck('brand_id')->all();
 
-        return Brand::query()->active()->whereNull('parent_id')->with('children')
-            ->where(fn (Builder $q) => $q->whereJsonContains('specialties', $specialty->value)
+        return Brand::query()->active()->whereNull('parent_id')->with(['specialties', 'children.specialties'])
+            ->where(fn (Builder $q) => $q->whereHas('specialties', fn (Builder $s) => $s->where('specialty', $specialty->value))
                 ->orWhereIn('id', $withItems)
                 ->orWhereHas('children', fn (Builder $c) => $c->whereIn('id', $withItems)))
-            ->orderBy('sort')->orderBy('name')->get();
+            ->get()
+            ->sortBy(fn (Brand $b) => sprintf('%05d %s', $b->placeIn($specialty) ?? 99999, mb_strtolower($b->name)))
+            ->values();
+    }
+
+    /**
+     * The companies inside one, in this specialty (ENOVIS → LimaCorporate, Mathys…).
+     *
+     * @return Collection<int, Brand>
+     */
+    private function companiesInside(Brand $brand): Collection
+    {
+        $specialty = Specialty::from($this->specialty);
+        $categories = $this->categoriesOf($specialty);
+
+        return $brand->children()->active()->with('specialties')->get()
+            ->filter(fn (Brand $child) => $child->worksIn($specialty) || Product::query()->where('brand_id', $child->id)->whereIn('category_id', $categories)->exists())
+            ->sortBy(fn (Brand $b) => sprintf('%05d %s', $b->placeIn($specialty) ?? 99999, mb_strtolower($b->name)))
+            ->values();
+    }
+
+    /**
+     * "Covision / Ortopro / Tipsan": a company shown together with the companies inside it.
+     */
+    private function companyLabel(?Brand $brand): string
+    {
+        if ($brand === null) {
+            return '';
+        }
+
+        if ($brand->shows_companies || $this->specialty === '') {
+            return (string) $brand->name;
+        }
+
+        return collect([$brand->name])->merge($this->companiesInside($brand)->pluck('name'))->implode(' / ');
     }
 
     private function companyModel(): ?Brand
     {
-        return $this->company === null ? null : Brand::query()->with(['parent', 'children'])->find($this->company);
+        if ($this->company !== null && $this->companyModel?->id !== $this->company) {
+            $this->companyModel = Brand::query()->with(['parent', 'specialties'])->find($this->company);
+        }
+
+        return $this->company === null ? null : $this->companyModel;
     }
 
     private function areaModel(): ?Category
@@ -339,7 +471,14 @@ class ItemsBrowserPage extends Page implements HasTable
         return $this->area === null ? null : Category::query()->whereNull('parent_id')->find($this->area);
     }
 
+    private function groupModel(): ?Category
+    {
+        return $this->group === null ? null : Category::query()->where('parent_id', $this->area)->find($this->group);
+    }
+
     /**
+     * The company and the companies inside it.
+     *
      * @return list<int>
      */
     private function companyIds(): array
@@ -348,11 +487,15 @@ class ItemsBrowserPage extends Page implements HasTable
     }
 
     /**
+     * The groups the company (and those inside it) sells.
+     *
      * @return list<int>
      */
-    private function areaCategoryIds(): array
+    private function soldCategoryIds(): array
     {
-        return $this->area === null ? [] : $this->descendants($this->area);
+        return array_values(array_map('intval', Category::query()
+            ->whereIn('id', fn ($q) => $q->select('category_id')->from('brand_category')->whereIn('brand_id', $this->companyIds()))
+            ->pluck('id')->all()));
     }
 
     /**
@@ -390,6 +533,7 @@ class ItemsBrowserPage extends Page implements HasTable
             'HIP' => 'ot-hip-prosthesis',
             'KNEE' => 'ot-knee',
             'SHOULDER' => 'heroicon-o-user',
+            'NAILS', 'PLATES', 'CANNULATED-SCREWS' => 'ot-trauma',
             default => Specialty::tryFrom($this->specialty)?->icon() ?? 'heroicon-o-cube',
         };
     }
