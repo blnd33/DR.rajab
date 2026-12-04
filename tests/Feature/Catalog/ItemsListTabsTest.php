@@ -22,7 +22,7 @@ beforeEach(function () {
 
     $catalog = app(SupplierCatalogService::class);
     $lima = Brand::query()->create(['name' => 'Lima (Enovis)']);
-    $mikron = Brand::query()->create(['name' => 'Mikron']);
+    $mikron = Brand::query()->firstOrCreate(['name' => 'Mikron']);
 
     $this->hip = Product::factory()->create(['sku' => '4250.20.080', 'brand_id' => $lima->id, 'category_id' => $catalog->category('HIP', 'Femoral Stems')->id]);
     $this->knee = Product::factory()->create(['sku' => '5422.15.150', 'brand_id' => $lima->id, 'category_id' => $catalog->category('KNEE', null)->id]);

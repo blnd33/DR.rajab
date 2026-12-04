@@ -4,6 +4,7 @@ namespace App\Services\Catalog;
 
 use App\Enums\Specialty;
 use App\Enums\UsageLevel;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\InstrumentType;
 use App\Models\KitTemplateItem;
@@ -13,13 +14,20 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Writes what a supplier catalog brings besides products: the area → section categories,
+ * Writes what a supplier catalog brings besides products: the area → section categories
+ * (Hip → Femoral Stems; Plates → Cranial Plates, see CatalogStructure),
  * instrument types, and instrument sets (kit types) with their expected contents.
  */
 class SupplierCatalogService
 {
     /** Area codes of the workbook → English name (translated through the language files). */
-    public const AREAS = ['HIP' => 'Hip', 'KNEE' => 'Knee', 'SHOULDER' => 'Shoulder', 'TRAUMA' => 'Trauma'];
+    public const AREAS = [
+        'HIP' => 'Hip', 'KNEE' => 'Knee', 'SHOULDER' => 'Shoulder',
+        'TRAUMA' => 'Trauma', 'PLATES' => 'Plates', 'NAILS' => 'Nails', 'CANNULATED-SCREWS' => 'Cannulated Screws',
+    ];
+
+    /** Lima's areas are arthroplasty; everything else here (the Mikron workbook) is trauma. */
+    public const ARTHROPLASTY = ['HIP', 'KNEE', 'SHOULDER'];
 
     /**
      * "Hip → Acetabular Cups": the area category, and under it the section (both created
@@ -30,8 +38,7 @@ class SupplierCatalogService
         $parent = Category::query()->where('code', $area)->first()
             ?? Category::query()->create([
                 'code' => $area,
-                // Lima (hip, knee, shoulder) is arthroplasty; the Mikron workbook is trauma.
-                'specialty' => $area === 'TRAUMA' ? Specialty::Trauma : Specialty::Arthroplasty,
+                'specialty' => in_array($area, self::ARTHROPLASTY, true) ? Specialty::Arthroplasty : Specialty::Trauma,
                 'name' => $this->allLocales(self::AREAS[$area] ?? Str::title($area)),
                 'is_active' => true,
                 'sort' => array_search($area, array_keys(self::AREAS), true) ?: 0,
@@ -70,9 +77,9 @@ class SupplierCatalogService
      *
      * @param  list<array{code: string, name: string, qty: int, required: bool}>  $items
      */
-    public function syncKitType(string $code, string $name, ?string $description, ?UsageLevel $usage, array $items): KitType
+    public function syncKitType(string $code, string $name, ?string $description, ?UsageLevel $usage, array $items, ?Category $area = null, ?Brand $brand = null): KitType
     {
-        return DB::transaction(function () use ($code, $name, $description, $usage, $items) {
+        return DB::transaction(function () use ($code, $name, $description, $usage, $items, $area, $brand) {
             $kitType = KitType::query()->lockForUpdate()->where('code', mb_strtoupper($code))->first() ?? new KitType(['code' => $code]);
             $kitType->setTranslation('name', 'en', mb_substr($name, 0, 191));
 
@@ -81,6 +88,9 @@ class SupplierCatalogService
             }
 
             $kitType->usage_level = $usage;
+            // Its area (Hip, Knee, Shoulder, Trauma) and company, for Items list → … → Instruments.
+            $kitType->category_id = $area === null ? $kitType->category_id : $area->id;
+            $kitType->brand_id = $brand === null ? $kitType->brand_id : $brand->id;
             // Every set stays usable ("Not used" ones sort last); a hand-archived set stays archived.
             if (! $kitType->exists) {
                 $kitType->is_active = true;

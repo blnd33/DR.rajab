@@ -2,6 +2,18 @@
 
 All notable changes per build phase.
 
+## [Client updates — Items list like the workbooks] — 2026-12-04
+
+### Changed
+- **Stock → Items list** opens on **Arthroplasty, Trauma, Spine, Sport medicine** (and **All items**, the full table as before), then the companies in the doctor's order:
+  - **Arthroplasty**: **ENOVIS** (opens on **LimaCorporate, Mathys, Empowr, DonJoy**), **Ortonom**, **Covision** → **Hip / Knee / Shoulder** → **Implants** (the items: section, size, usage, price) / **Instruments** (the instrument sets, with how many instruments each has).
+  - **Trauma**: **Mikron**, **Covision / Ortopro / Tipsan** (one window: Ortopro and Tipsan are part of Covision and shown with it), **MediMetal**, **Orthomedical**, **Sharma** → **Plates** (Cranial, Mini, Small Fragment, Large Fragment Plates, Screws for Plates) / **Nails** (Humerus Nail, ESIN / Elastic Nails, PFNA, Long PFNA, Femur Nail, Retrograde Femur Nail, Tibia Nail, Ankle Arthrodesis Nail) / **Cannulated Screws** (Cannulated, Herbert, Headless Screws) / **Instrument Sets** → the list. Covision shows only its own groups (Small/Large Fragment Plates, Screws for Plates, PFNA, Femur Nail, Tibia Nail, the three Cannulated Screws).
+  - **Spine**: **Mikron**, **Sharma**. **Sport medicine**: **Aleda**, **Doratek**, **Sharma**.
+  - Breadcrumbs at every step (`ItemsBrowserPage`, `/admin/items?specialty=…&company=…&area=…&group=…&kind=implants|instruments`).
+- **Mikron's items moved into the doctor's groups**: the workbook's sections ("SCREWS for SMALL FRAGMENT Plates", "PFNA Nail"…) become Plates → Screws for Plates, Nails → PFNA / Long PFNA (the right/left nails)…; its instrument sets go under Plates, Nails or Cannulated Screws. The import does the same from now on, and the stock reports show Trauma › Plates › Cranial Plates. (`CatalogStructure`, run by the migration and after every supplier import.)
+- **Catalog → Brands**: a company can be **part of** another, **open on its companies** (ENOVIS) or show them with it (Covision), **work in** several specialties with its **order** in each, and list the **groups it sells** (shown in the Items list before its items are in the system). "Lima (Enovis)" is renamed **LimaCorporate**.
+- **Tests**: the browsing at each step for Arthroplasty, Trauma, Spine and Sport medicine; the placing of Mikron's sections; wrong steps; All items.
+
 ## [Client updates — import the supplier workbooks from the command line] — 2026-12-04
 
 ### Added

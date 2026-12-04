@@ -139,11 +139,11 @@ it('reads the Mikron workbook: groups, barcodes, sizes, set usage and contents',
     expect($implants->keys()->all())->toBe(['MX1051011545', 'MX1011313509', 'MX3008033535', 'MX5024207160']);
 
     expect($implants['MX1011313509'])->toMatchArray([
-        'area' => 'TRAUMA', 'section' => 'Cranial Plates', 'brand' => 'Mikron', 'gtin' => '8680618946383',
+        'area' => 'PLATES', 'section' => 'Cranial Plates', 'brand' => 'Mikron', 'gtin' => '8680618946383',
         'size' => '9 holes · Right', 'usage' => null,
     ])
-        ->and($implants['MX3008033535'])->toMatchArray(['section' => 'SCREWS for SMALL FRAGMENT Plates', 'gtin' => null, 'size' => '3.5 × 35 mm'])
-        ->and($implants['MX5024207160'])->toMatchArray(['section' => 'ARTHRODESIS Nail', 'name' => 'ARTHRODESIS NAIL 7.0X160 MM']);
+        ->and($implants['MX3008033535'])->toMatchArray(['area' => 'PLATES', 'section' => 'Screws for Plates', 'gtin' => null, 'size' => '3.5 × 35 mm'])
+        ->and($implants['MX5024207160'])->toMatchArray(['area' => 'NAILS', 'section' => 'Ankle Arthrodesis Nail', 'name' => 'ARTHRODESIS NAIL 7.0X160 MM']);
 
     expect($sets->keys()->all())->toBe(['MTCS00', 'MTFN00'])
         ->and($sets['MTCS00'])->toMatchArray(['usage' => 'not_used', 'family' => 'Cranial Plate'])
@@ -178,13 +178,13 @@ it('imports the Mikron workbook under Trauma, with sets and their instruments', 
         ->is_active->toBeTrue()
         ->and($plate->brand->name)->toBe('Mikron')
         ->and($plate->category->getTranslation('name', 'en'))->toBe('Cranial Plates')
-        ->and($plate->category->parent->code)->toBe('TRAUMA')
-        ->and($plate->category->parent->getTranslation('name', 'ar'))->toBe('الكسور');
+        ->and($plate->category->parent->code)->toBe('PLATES')
+        ->and($plate->category->parent->getTranslation('name', 'ar'))->toBe('الصفائح');
 
     $set = KitType::query()->with('templateItems.instrumentType')->where('code', 'MTFN00')->sole();
 
     expect($set->usage_level)->toBe(UsageLevel::MostUsed)
-        ->and($set->getTranslation('description', 'en'))->toBe('Trauma · Nail')
+        ->and($set->getTranslation('description', 'en'))->toBe('Nails · Nail')
         ->and($set->templateItems->map(fn ($i) => [$i->instrumentType->code, $i->expected_qty])->all())
         ->toBe([['MTFN25-10.0', 1], ['MTFN25-10.5', 1], ['MTFN26', 2], ['MTFN45', 1]])
         ->and(KitType::query()->where('code', 'MTCS00')->sole())->usage_level->toBe(UsageLevel::NotUsed)->is_active->toBeTrue()
