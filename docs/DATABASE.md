@@ -178,6 +178,7 @@ Laravel `password_reset_tokens`, `jobs`, `job_batches`, `failed_jobs`; Filament 
 | name | jsonb **tr** | |
 | description | jsonb **tr** NULL | |
 | category_id, brand_id, uom_id | FK | |
+| catalog_position | int NULL | supplier workbook row (set by the catalog import); lists go category by category, then this order — heads with heads, stems with stems (doctor, 2026-12). Hand-made products: NULL, after the workbook items |
 | size | varchar(64) NULL | e.g. "Size 5 / 28mm" |
 | tracking_type | `serial` \| `lot` | |
 | is_implant | boolean | used by kit templates & surgery reports |

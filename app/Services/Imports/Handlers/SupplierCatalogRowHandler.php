@@ -118,7 +118,7 @@ class SupplierCatalogRowHandler implements ReadsWorkbook, RowHandler
         $data = $row->normalized ?? [];
 
         $target = match ($row->raw['kind'] ?? null) {
-            'implant' => $this->applyImplant($data),
+            'implant' => $this->applyImplant($data, $row->row_number),
             'instrument' => $this->catalog->instrumentType((string) $data['code'], (string) $data['name']),
             'set' => $this->catalog->syncKitType(
                 (string) $data['code'],
@@ -275,9 +275,11 @@ class SupplierCatalogRowHandler implements ReadsWorkbook, RowHandler
     /**
      * @param  array<string, mixed>  $data
      */
-    private function applyImplant(array $data): Product
+    private function applyImplant(array $data, int $position): Product
     {
         $attributes = $data['attributes'] ?? [];
+        // The workbook order inside the category: heads with heads, stems with stems.
+        $attributes['catalog_position'] = $position;
         $sku = (string) ($data['sku'] ?? '');
         $category = $attributes['_category'] ?? null;
         $brand = $attributes['_brand_name'] ?? null;

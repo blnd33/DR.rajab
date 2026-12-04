@@ -21,6 +21,7 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -35,11 +36,21 @@ class ProductsTable
                 $user = Auth::user();
                 $scope = app(BranchScopeResolver::class);
 
-                $query->with(['category.parent', 'brand', 'uom'])
+                $query->with(['category.parent.parent', 'brand', 'uom'])
                     ->withSum(['onHand as on_hand_total' => fn ($q) => $scope->apply($q, $user, 'stock.view')], 'qty_total')
                     ->withSum(['onHand as on_shelf_total' => fn ($q) => $scope->apply($q, $user, 'stock.view')], 'qty_available');
             })
-            ->defaultSort('sku')
+            // The doctor's catalogue order: one category after another (stems, then heads,
+            // then cups…), and inside each the supplier workbook's order — never mixed.
+            ->groups([
+                Group::make('category_id')
+                    ->label(__('Category'))
+                    ->getTitleFromRecordUsing(fn (Product $record) => $record->category?->path() ?? __('No category'))
+                    ->orderQueryUsing(fn (Builder $query, string $direction) => $query->orderByRaw(Category::treeOrderSql('products.category_id').' '.($direction === 'desc' ? 'desc' : 'asc')))
+                    ->collapsible(),
+            ])
+            ->defaultGroup('category_id')
+            ->defaultSort(fn (Builder $query): Builder => Product::applyCatalogOrder($query))
             ->columns([
                 ImageColumn::make('photo_path')->label('')->disk('public')->circular()->imageSize(36)->toggleable(),
                 CodeColumn::make('sku')->label(__('SKU'))->sortable()->searchable(),

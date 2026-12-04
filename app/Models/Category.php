@@ -93,6 +93,45 @@ class Category extends Model
     }
 
     /**
+     * SQL ranking a category id column in tree order — each parent, then its children by
+     * `sort` — e.g. Hip › Femoral Stems, Hip › Modular Femoral Heads, Hip › Acetabular Cups,
+     * Knee › … No category sorts last.
+     */
+    public static function treeOrderSql(string $column): string
+    {
+        $all = static::query()->orderBy('sort')->orderBy('id')->get(['id', 'parent_id']);
+        $children = $all->groupBy(fn (Category $c) => $c->parent_id ?? 0);
+        $ranked = [];
+
+        $walk = function (int $parentId, int $depth) use (&$walk, &$ranked, $children): void {
+            foreach ($children->get($parentId, []) as $category) {
+                if (isset($ranked[$category->id]) || $depth > 10) {
+                    continue;
+                }
+
+                $ranked[$category->id] = count($ranked) + 1;
+                $walk($category->id, $depth + 1);
+            }
+        };
+
+        $walk(0, 0);
+
+        // A category whose parent chain is broken still gets a place, after the tree.
+        foreach ($all as $category) {
+            $ranked[$category->id] ??= count($ranked) + 1;
+        }
+
+        if ($ranked === []) {
+            // Never a bare number: databases read "ORDER BY 0" as a column position.
+            return "({$column} IS NULL)";
+        }
+
+        $cases = collect($ranked)->map(fn (int $rank, int $id) => 'WHEN '.$id.' THEN '.$rank)->implode(' ');
+
+        return "CASE {$column} {$cases} ELSE ".(count($ranked) + 1).' END';
+    }
+
+    /**
      * id => "Implants › Knee", for selects.
      *
      * @return array<int, string>

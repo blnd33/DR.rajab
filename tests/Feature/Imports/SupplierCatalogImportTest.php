@@ -6,6 +6,8 @@ use App\Enums\ImportType;
 use App\Enums\Role;
 use App\Enums\TrackingType;
 use App\Enums\UsageLevel;
+use App\Filament\Admin\Resources\Products\Pages\ListProducts;
+use App\Models\Category;
 use App\Models\DataImport;
 use App\Models\InstrumentType;
 use App\Models\KitType;
@@ -14,6 +16,7 @@ use App\Services\Imports\ImportPipeline;
 use App\Services\Imports\Lima\LimaWorkbookReader;
 use Database\Seeders\InventoryBaseSeeder;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -193,7 +196,9 @@ it('imports the workbook: products with usage, discontinued items kept usable, s
         ->and($stem->brand->name)->toBe('Lima (Enovis)')
         ->and($stem->category->getTranslation('name', 'en'))->toBe('Femoral Stems')
         ->and($stem->category->parent->code)->toBe('HIP')
-        ->and($stem->category->parent->getTranslation('name', 'ar'))->toBe('الورك');
+        ->and($stem->category->parent->getTranslation('name', 'ar'))->toBe('الورك')
+        // The workbook row is kept, so lists show the doctor's order inside the category.
+        ->and($stem->catalog_position)->toBe($import->rows()->whereMorphedTo('target', $stem)->value('row_number'));
 
     expect(Product::query()->where('sku', '4510.15.010')->sole())
         ->usage_level->toBe(UsageLevel::NotUsed)
@@ -244,6 +249,49 @@ it('fails clearly on a workbook that is not a supplier catalog', function () {
 
     expect($import->status)->toBe(ImportStatus::Failed)
         ->and($import->failure_message)->toContain('No supplier catalog sheets found');
+});
+
+it('lists products category by category in the workbook order, never mixed by SKU', function () {
+    $hip = Category::query()->create(['code' => 'HIP-T', 'name' => ['en' => 'Hip'], 'sort' => 1]);
+    $knee = Category::query()->create(['code' => 'KNEE-T', 'name' => ['en' => 'Knee'], 'sort' => 2]);
+    // Created out of order on purpose: the tree's `sort` decides, not the id.
+    $cups = Category::query()->create(['code' => 'CUPS', 'parent_id' => $hip->id, 'name' => ['en' => 'Cups'], 'sort' => 3]);
+    $stems = Category::query()->create(['code' => 'STEMS', 'parent_id' => $hip->id, 'name' => ['en' => 'Stems'], 'sort' => 1]);
+    $heads = Category::query()->create(['code' => 'HEADS', 'parent_id' => $hip->id, 'name' => ['en' => 'Heads'], 'sort' => 2]);
+    $plates = Category::query()->create(['code' => 'PLATES', 'parent_id' => $knee->id, 'name' => ['en' => 'Plates'], 'sort' => 1]);
+
+    $make = fn (string $sku, Category $category, ?int $position) => Product::factory()->create(['sku' => $sku, 'category_id' => $category->id, 'catalog_position' => $position]);
+
+    // SKU order would give 2416 head, 3515 stem, 5010 head, 5548 cup, 5552 cup, 6522 plate, 7515 neck…
+    $make('5552.15.500', $cups, 40);
+    $make('5010.09.282', $heads, 21);
+    $make('7515.15.040', $stems, 12);
+    $make('5548.14.520', $cups, 41);
+    $make('3515.25.230', $stems, 11);
+    $make('2416.07.222', $heads, 20);
+    $make('6522.15.030', $plates, 1);
+    $make('MANUAL-STEM', $stems, null);
+    Product::factory()->create(['sku' => 'NO-CATEGORY', 'category_id' => null]);
+
+    expect(Product::query()->inCatalogOrder()->pluck('sku')->all())->toBe([
+        '3515.25.230', '7515.15.040', 'MANUAL-STEM',   // stems (added by hand: after the workbook items)
+        '2416.07.222', '5010.09.282',                  // heads
+        '5552.15.500', '5548.14.520',                  // cups, workbook order (not SKU order)
+        '6522.15.030',                                 // knee
+        'NO-CATEGORY',
+    ]);
+});
+
+it('shows the products list grouped by category in that order', function () {
+    $hip = Category::query()->create(['code' => 'HIP-T', 'name' => ['en' => 'Hip'], 'sort' => 1]);
+    $heads = Category::query()->create(['code' => 'HEADS', 'parent_id' => $hip->id, 'name' => ['en' => 'Heads'], 'sort' => 2]);
+    $stems = Category::query()->create(['code' => 'STEMS', 'parent_id' => $hip->id, 'name' => ['en' => 'Stems'], 'sort' => 1]);
+    $head = Product::factory()->create(['sku' => '2416.07.222', 'category_id' => $heads->id, 'catalog_position' => 2]);
+    $stem = Product::factory()->create(['sku' => '3515.25.230', 'category_id' => $stems->id, 'catalog_position' => 1]);
+
+    Livewire::actingAs($this->admin)->test(ListProducts::class)
+        ->assertCanSeeTableRecords([$stem, $head], inOrder: true)
+        ->assertSeeInOrder(['Hip › Stems', '3515.25.230', 'Hip › Heads', '2416.07.222']);
 });
 
 it('orders products most-used first', function () {

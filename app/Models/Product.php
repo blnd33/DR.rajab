@@ -25,6 +25,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string $name
  * @property ?string $description
  * @property ?int $category_id
+ * @property ?int $catalog_position the supplier workbook's order inside the category (heads with heads, stems with stems)
  * @property ?int $brand_id
  * @property int $uom_id
  * @property ?string $size
@@ -59,6 +60,7 @@ class Product extends Model
         'name',
         'description',
         'category_id',
+        'catalog_position',
         'brand_id',
         'uom_id',
         'size',
@@ -100,7 +102,7 @@ class Product extends Model
 
     public function getActivitylogOptions(): LogOptions
     {
-        return LogOptions::defaults()->useLogName('catalog')->logFillable()->logOnlyDirty()->dontSubmitEmptyLogs();
+        return LogOptions::defaults()->useLogName('catalog')->logFillable()->logExcept(['catalog_position'])->logOnlyDirty()->dontSubmitEmptyLogs();
     }
 
     public function activityReferenceCode(): string
@@ -193,6 +195,32 @@ class Product extends Model
     public function scopeOrderByUsage(Builder $query): void
     {
         $query->orderByRaw(UsageLevel::orderSql($query->qualifyColumn('usage_level')));
+    }
+
+    /**
+     * The doctor's catalogue order: categories as in the tree (Hip › Femoral Stems, Hip ›
+     * Modular Femoral Heads, Hip › Acetabular Cups…), inside each one the supplier
+     * workbook's order, then SKU. Products without a category or position come last.
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeInCatalogOrder(Builder $query): void
+    {
+        static::applyCatalogOrder($query);
+    }
+
+    /**
+     * The same order on any products query (e.g. a table's default sort).
+     *
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
+    public static function applyCatalogOrder(Builder $query): Builder
+    {
+        return $query->orderByRaw(Category::treeOrderSql($query->qualifyColumn('category_id')))
+            ->orderByRaw($query->qualifyColumn('catalog_position').' IS NULL')
+            ->orderBy($query->qualifyColumn('catalog_position'))
+            ->orderBy($query->qualifyColumn('sku'));
     }
 
     public function isSerialTracked(): bool
