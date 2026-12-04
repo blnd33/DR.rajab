@@ -195,7 +195,7 @@ it('fails clearly on a file without the required columns', function () {
     $import = importFile(ImportType::Products, ['Name', 'Price'], [['Tray', 10]]);
 
     expect($import->status)->toBe(ImportStatus::Failed)
-        ->and($import->failure_message)->toContain('SKU');
+        ->and($import->failure_message)->toContain('Code / Reference No.');
 });
 
 it('only lets people with the import permission run it, in their branches', function () {
@@ -224,7 +224,8 @@ it('builds a template with an instructions sheet in every language', function ()
     $sheets = Excel::toArray(new RawRowsImport, $path, ImportPipeline::DISK);
     $instructions = collect($sheets[1])->flatten()->filter()->implode("\n");
 
-    expect($sheets[0][0])->toBe(PRODUCT_HEADERS)
+    // The template says "Code / Reference No."; files with the old "SKU" header (PRODUCT_HEADERS) still import.
+    expect($sheets[0][0])->toBe(['Code / Reference No.', ...array_slice(PRODUCT_HEADERS, 1)])
         ->and($sheets[0][1][0])->toBe('KN-TIB-5')
         ->and($instructions)->toContain('English', 'العربية', 'کوردی');
 });

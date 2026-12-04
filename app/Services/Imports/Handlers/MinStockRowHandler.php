@@ -38,7 +38,7 @@ class MinStockRowHandler implements RowHandler
     public function columns(): array
     {
         return [
-            'sku' => 'SKU',
+            'sku' => 'Code / Reference No.',
             'branch' => 'Branch',
             'min_stock' => 'Min stock',
             'max_stock' => 'Max stock',

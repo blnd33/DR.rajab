@@ -57,7 +57,7 @@ class StockRowHandler implements RowHandler
     public function columns(): array
     {
         return [
-            'sku' => 'SKU',
+            'sku' => 'Code / Reference No.',
             'serial' => 'Serial',
             'lot' => 'Lot',
             'expiry_date' => 'Expiry date',

@@ -52,7 +52,7 @@ class ProductRowHandler implements RowHandler
     public function columns(): array
     {
         return [
-            'sku' => 'SKU',
+            'sku' => 'Code / Reference No.',
             'gtin' => 'GTIN',
             'name_en' => 'Name EN',
             'name_ar' => 'Name AR',

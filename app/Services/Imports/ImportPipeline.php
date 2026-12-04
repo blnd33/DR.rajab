@@ -370,7 +370,7 @@ class ImportPipeline
         $missing = array_diff($handler->requiredColumns(), array_values($map));
 
         if ($missing !== []) {
-            $names = array_map(fn (string $key) => $handler->columns()[$key], $missing);
+            $names = array_map(fn (string $key) => __($handler->columns()[$key]), $missing);
 
             throw new ImportFileInvalid(__('Missing columns: :columns. Download the template to see the expected columns.', ['columns' => implode(', ', $names)]));
         }
